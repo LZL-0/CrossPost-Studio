@@ -95,15 +95,25 @@ async function publish({ platformId, account, post, log = () => {}, dryRun = fal
   const p = require('../platforms').get(platformId);
   const cfg = (p && p.publish) || {};
   const sel = cfg.selectors || {};
+  if (!sel.title && !sel.body) {
+    throw new Error('该平台尚未配置发布选择器，无法自动发布（请在平台网页手动发布）');
+  }
   const ctx = await launchContext(platformId, account.label);
-  // replay cookies so the session looks logged in
-  const cookies = (account.secret && account.secret.cookies) || [];
-  if (cookies.length) await ctx.addCookies(cookies.map(normalizeCookie));
-  const page = ctx.pages()[0] || (await ctx.newPage());
   try {
+    // replay cookies so the session looks logged in
+    const cookies = (account.secret && account.secret.cookies) || [];
+    if (cookies.length) await ctx.addCookies(cookies.map(normalizeCookie));
+    const page = ctx.pages()[0] || (await ctx.newPage());
     log(`打开编辑器: ${cfg.composeUrl}`);
     await page.goto(cfg.composeUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
-    await page.waitForTimeout(2500);
+    // 编辑器可能是弹窗、网络慢时要等十几秒才渲染出来，不能只等固定 2.5 秒
+    const readySel = sel.body || sel.title;
+    try {
+      await page.waitForSelector(readySel, { timeout: 60000 });
+    } catch {
+      throw new Error(`编辑器未出现（${readySel}），可能登录状态已失效或网络不通`);
+    }
+    await page.waitForTimeout(500);
 
     if (sel.title) {
       log('填写标题');
@@ -128,6 +138,17 @@ async function publish({ platformId, account, post, log = () => {}, dryRun = fal
       return { id: 'dry-run', url: page.url() };
     }
     if (sel.publishButton) {
+      // 发送按钮在内容填好后才会解除禁用，等它可点击再点
+      await page
+        .waitForFunction(
+          (s) => {
+            const b = document.querySelector(s);
+            return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true';
+          },
+          sel.publishButton,
+          { timeout: 15000 }
+        )
+        .catch(() => log('提示：发布按钮在 15 秒内仍未变为可点击状态，继续尝试点击'));
       log('点击发布');
       await page.click(sel.publishButton, { timeout: 20000 });
       if (sel.successIndicator) {
@@ -136,7 +157,7 @@ async function publish({ platformId, account, post, log = () => {}, dryRun = fal
       }
       await page.waitForTimeout(3000);
     } else {
-      log('该平台未配置 publishButton：内容已填入，请人工确认发布');
+      throw new Error('该平台未配置发布按钮选择器，内容未发布');
     }
     return { id: '', url: page.url() };
   } finally {
@@ -145,6 +166,10 @@ async function publish({ platformId, account, post, log = () => {}, dryRun = fal
 }
 
 function normalizeCookie(c) {
+  // Electron 的 cookie 用 no_restriction / unspecified 等写法，Playwright 只接受 Strict|Lax|None
+  const map = { no_restriction: 'None', unspecified: 'Lax', none: 'None', lax: 'Lax', strict: 'Strict' };
+  const raw = typeof c.sameSite === 'string' ? c.sameSite.toLowerCase() : '';
+  const sameSite = map[raw] || 'Lax';
   const out = {
     name: c.name,
     value: c.value,
@@ -152,9 +177,12 @@ function normalizeCookie(c) {
     path: c.path || '/',
     httpOnly: !!c.httpOnly,
     secure: c.secure !== false,
-    sameSite: c.sameSite || 'Lax',
+    sameSite: sameSite === 'None' && c.secure === false ? 'Lax' : sameSite,
   };
-  if (typeof c.expires === 'number' && c.expires > 0) out.expires = c.expires;
+  // Electron 用 expirationDate，Playwright 用 expires
+  const exp =
+    typeof c.expires === 'number' ? c.expires : typeof c.expirationDate === 'number' ? c.expirationDate : 0;
+  if (exp > 0) out.expires = exp;
   return out;
 }
 

@@ -509,7 +509,7 @@ function modal() {
                <div class="row"><button type="button" class="btn ghost" data-act="close-modal">${esc(t('common.cancel'))}</button><div class="spacer"></div><button class="btn primary" type="submit">${esc(t('auth.save'))}</button></div>
              </form>`}`;
   const existing = S.accounts.filter((a) => a.platformId === p.id);
-  return `<div class="mask" data-act="mask-close"><div class="modal" onclick="event.stopPropagation()">
+  return `<div class="mask" data-act="mask-close"><div class="modal">
     <div class="row"><div class="plogo" style="background:${esc(p.color)}">${esc(p.name.slice(0, 1))}</div><div><h3>${esc(p.name)}</h3><p class="m-sub">${esc(p.hint || '')}</p></div></div>
     ${body}
     ${existing.length ? `<hr><div class="mono">${existing.map((a) => `${esc(a.label)} · ${esc(a.status)}`).join('<br>')}</div>` : ''}

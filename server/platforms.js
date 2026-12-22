@@ -24,7 +24,14 @@ const PLATFORMS = [
     homeUrl: 'https://x.com/home',
     detect: { selector: '[data-testid="SideNav_AccountSwitcher_Button"]', cookie: 'auth_token' },
     limits: { chars: 25000, images: 4 },
-    publish: { mode: 'browser', composeUrl: 'https://x.com/compose/post' },
+    publish: {
+      mode: 'browser',
+      composeUrl: 'https://x.com/compose/post',
+      selectors: {
+        body: '[data-testid="tweetTextarea_0"]',
+        publishButton: '[data-testid="tweetButton"]',
+      },
+    },
     hint: '内嵌浏览器登录后自动抓取 auth_token。>280 字符需要 X Premium，否则请把正文控制在 280 字内或拆成串推。',
   },
   {
