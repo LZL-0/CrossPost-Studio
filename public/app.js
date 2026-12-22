@@ -1,0 +1,729 @@
+'use strict';
+/* CrossPost Studio - frontend (vanilla, no build step) */
+
+const I18N = {
+  zh: {
+    'app.tagline': '海外多平台发布工作台',
+    'nav.dash': '仪表盘',
+    'nav.accounts': '账号授权',
+    'nav.composer': '内容创作',
+    'nav.jobs': '发布任务',
+    'nav.settings': '设置',
+    'dash.title': '仪表盘',
+    'dash.sub': '一次创作，同步到海外各个内容平台。',
+    'dash.accounts': '已授权账号',
+    'dash.platforms': '支持平台',
+    'dash.jobs': '累计任务',
+    'dash.rate': '成功率',
+    'dash.recent': '最近任务',
+    'dash.start': '三步开始',
+    'dash.s1': '在「账号授权」里连接平台：有官方 API 的填 Token，没有的用登录态抓 Cookie。',
+    'dash.s2': '在「内容创作」里写一篇 Markdown 文章，勾选要发布的账号。',
+    'dash.s3': '点「立即发布」，逐个平台串行执行，失败会自动重试并留下日志。',
+    'dash.newPost': '新建文章',
+    'acc.title': '账号授权',
+    'acc.sub': '每个平台支持两种授权方式：官方 API Token（稳定）或登录态 Cookie（通用）。',
+    'acc.connect': '授权',
+    'acc.manage': '管理',
+    'acc.connected': '个账号',
+    'acc.list': '已连接账号',
+    'acc.empty': '还没有连接任何账号，先在上方选择一个平台授权。',
+    'acc.col.platform': '平台',
+    'acc.col.account': '账号',
+    'acc.col.status': '状态',
+    'acc.col.auth': '授权方式',
+    'acc.col.check': '最近校验',
+    'acc.col.ops': '操作',
+    'acc.verify': '校验',
+    'acc.del': '删除',
+    'acc.status.ok': '已授权',
+    'acc.status.exp': '过期/失效',
+    'acc.status.unk': '待校验',
+    'acc.api': 'API Token',
+    'acc.session': '登录态 Cookie',
+    'acc.all': '全部',
+    'auth.tab.auto': '浏览器自动抓取',
+    'auth.tab.paste': '粘贴 Cookie',
+    'auth.save': '保存授权',
+    'auth.open': '打开登录窗口',
+    'auth.opening': '登录窗口中，请完成登录…',
+    'auth.autoTip': '会弹出一个真实 Chromium 窗口，你手动登录；检测到登录成功后自动抓取 Cookie 并保存。',
+    'auth.noPw': '未检测到 Playwright。可执行 npm i playwright && npx playwright install chromium 启用自动抓取，或直接用「粘贴 Cookie」。',
+    'auth.pasteTip': '在浏览器登录该平台后，打开开发者工具 → Network → 任意请求 → 复制 Request Headers 里的 Cookie 值粘贴到下面。',
+    'auth.label': '账号昵称（可选）',
+    'auth.cookie': 'Cookie 字符串',
+    'auth.saved': '授权已保存',
+    'comp.title': '内容创作',
+    'comp.sub': 'Markdown 编写，按目标平台自动做长度与图片校验。',
+    'comp.postTitle': '标题',
+    'comp.format': '正文格式',
+    'comp.body': '正文',
+    'comp.tags': '标签（逗号分隔）',
+    'comp.cover': '封面图 URL',
+    'comp.canonical': '原文链接 / canonical',
+    'comp.draft': '以草稿发布',
+    'comp.targets': '发布目标',
+    'comp.selectAll': '全选',
+    'comp.none': '还没有可用账号，请先授权。',
+    'comp.save': '保存草稿',
+    'comp.publish': '立即发布',
+    'comp.needTarget': '请至少勾选一个发布目标',
+    'comp.saved': '已保存',
+    'comp.limit': '字符上限',
+    'jobs.title': '发布任务',
+    'jobs.sub': '串行执行，失败自动重试一次；点击行查看日志。',
+    'jobs.empty': '暂无任务。',
+    'jobs.col.target': '目标',
+    'jobs.col.post': '文章',
+    'jobs.col.status': '状态',
+    'jobs.col.time': '时间',
+    'jobs.open': '打开',
+    'st.queued': '排队中',
+    'st.running': '发布中',
+    'st.success': '成功',
+    'st.failed': '失败',
+    'set.title': '设置',
+    'set.sub': '本机运行，所有 Cookie / Token 用本机密钥 AES-256-GCM 加密存储。',
+    'set.dry': '演练模式（只打开发布器填内容，不点最终发布）',
+    'set.lang': '界面语言',
+    'set.env': '运行环境',
+    'set.data': '数据目录',
+    'set.pw': 'Playwright',
+    'set.yes': '可用',
+    'set.no': '未安装',
+    'set.tip': '合规提示：优先使用平台官方 API；Cookie 自动化请遵守各平台条款并控制频率。',
+    'common.cancel': '取消',
+    'common.close': '关闭',
+    'common.save': '保存',
+  },
+  en: {
+    'app.tagline': 'Overseas multi-platform publishing studio',
+    'nav.dash': 'Dashboard',
+    'nav.accounts': 'Accounts',
+    'nav.composer': 'Composer',
+    'nav.jobs': 'Jobs',
+    'nav.settings': 'Settings',
+    'dash.title': 'Dashboard',
+    'dash.sub': 'Write once, publish to every overseas channel.',
+    'dash.accounts': 'Connected accounts',
+    'dash.platforms': 'Platforms',
+    'dash.jobs': 'Total jobs',
+    'dash.rate': 'Success rate',
+    'dash.recent': 'Recent jobs',
+    'dash.start': 'Get started',
+    'dash.s1': 'Connect platforms in Accounts - API token where the platform supports it, cookie capture otherwise.',
+    'dash.s2': 'Write a Markdown post in Composer and tick the target accounts.',
+    'dash.s3': 'Hit Publish - jobs run one by one with retries and full logs.',
+    'dash.newPost': 'New post',
+    'acc.title': 'Accounts',
+    'acc.sub': 'Two ways to authorize: official API token (stable) or login-session cookies (universal).',
+    'acc.connect': 'Connect',
+    'acc.manage': 'Manage',
+    'acc.connected': 'account(s)',
+    'acc.list': 'Connected accounts',
+    'acc.empty': 'No account connected yet - pick a platform above to authorize.',
+    'acc.col.platform': 'Platform',
+    'acc.col.account': 'Account',
+    'acc.col.status': 'Status',
+    'acc.col.auth': 'Auth',
+    'acc.col.check': 'Last check',
+    'acc.col.ops': 'Actions',
+    'acc.verify': 'Verify',
+    'acc.del': 'Delete',
+    'acc.status.ok': 'Authorized',
+    'acc.status.exp': 'Expired',
+    'acc.status.unk': 'Unverified',
+    'acc.api': 'API token',
+    'acc.session': 'Session cookie',
+    'acc.all': 'All',
+    'auth.tab.auto': 'Browser capture',
+    'auth.tab.paste': 'Paste cookie',
+    'auth.save': 'Save',
+    'auth.open': 'Open login window',
+    'auth.opening': 'Waiting for you to finish login...',
+    'auth.autoTip': 'A real Chromium window opens. Log in manually; cookies are captured automatically once the login marker appears.',
+    'auth.noPw': 'Playwright not found. Run npm i playwright && npx playwright install chromium, or use "Paste cookie".',
+    'auth.pasteTip': 'Log in with your browser, open DevTools > Network > any request > copy the Cookie request header value below.',
+    'auth.label': 'Account label (optional)',
+    'auth.cookie': 'Cookie string',
+    'auth.saved': 'Authorization saved',
+    'comp.title': 'Composer',
+    'comp.sub': 'Markdown in, per-platform length/image validation out.',
+    'comp.postTitle': 'Title',
+    'comp.format': 'Body format',
+    'comp.body': 'Body',
+    'comp.tags': 'Tags (comma separated)',
+    'comp.cover': 'Cover image URL',
+    'comp.canonical': 'Canonical URL',
+    'comp.draft': 'Publish as draft',
+    'comp.targets': 'Targets',
+    'comp.selectAll': 'Select all',
+    'comp.none': 'No account yet - authorize one first.',
+    'comp.save': 'Save draft',
+    'comp.publish': 'Publish now',
+    'comp.needTarget': 'Pick at least one target',
+    'comp.saved': 'Saved',
+    'comp.limit': 'char limit',
+    'jobs.title': 'Jobs',
+    'jobs.sub': 'Sequential execution, one retry on failure. Click a row for logs.',
+    'jobs.empty': 'No job yet.',
+    'jobs.col.target': 'Target',
+    'jobs.col.post': 'Post',
+    'jobs.col.status': 'Status',
+    'jobs.col.time': 'Time',
+    'jobs.open': 'Open',
+    'st.queued': 'Queued',
+    'st.running': 'Running',
+    'st.success': 'Success',
+    'st.failed': 'Failed',
+    'set.title': 'Settings',
+    'set.sub': 'Runs locally. Every cookie/token is encrypted at rest with a machine-local AES-256-GCM key.',
+    'set.dry': 'Dry-run mode (fill the composer, never hit the final publish button)',
+    'set.lang': 'UI language',
+    'set.env': 'Environment',
+    'set.data': 'Data directory',
+    'set.pw': 'Playwright',
+    'set.yes': 'available',
+    'set.no': 'not installed',
+    'set.tip': 'Compliance: prefer official APIs; when using cookie automation respect each platform\'s terms and keep rates low.',
+    'common.cancel': 'Cancel',
+    'common.close': 'Close',
+    'common.save': 'Save',
+  },
+};
+
+const S = {
+  lang: 'zh',
+  view: 'dash',
+  platforms: [],
+  accounts: [],
+  jobs: [],
+  system: null,
+  settings: { dryRun: false },
+  filter: 'all',
+  targets: new Set(),
+  composer: { id: null, title: '', body: '', format: 'markdown', tags: '', coverImage: '', canonicalUrl: '', draft: false },
+  expanded: new Set(),
+  modal: null,
+  capture: null,
+};
+
+const t = (k) => (I18N[S.lang] && I18N[S.lang][k]) || I18N.zh[k] || k;
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel) => document.querySelector(sel);
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts));
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { raw: text };
+  }
+  if (!res.ok) {
+    const err = new Error((data && data.error) || res.status + ' ' + res.statusText);
+    err.code = data && data.code;
+    throw err;
+  }
+  return data;
+}
+
+function toast(msg, isErr) {
+  const div = document.createElement('div');
+  div.className = 'toast' + (isErr ? ' err' : '');
+  div.textContent = msg;
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 3600);
+}
+
+const groupLabel = (g) => ({ social: S.lang === 'zh' ? '社交' : 'Social', blog: S.lang === 'zh' ? '博客' : 'Blog', cms: S.lang === 'zh' ? 'CMS' : 'CMS', dev: S.lang === 'zh' ? '开发者' : 'Dev', video: S.lang === 'zh' ? '视频' : 'Video', forum: S.lang === 'zh' ? '论坛' : 'Forum' }[g] || g);
+
+function statusPill(status) {
+  const map = { authorized: ['ok', t('acc.status.ok')], expired: ['exp', t('acc.status.exp')], unauthorized: ['unk', t('acc.status.unk')], queued: ['q', t('st.queued')], running: ['run', t('st.running')], success: ['ok', t('st.success')], failed: ['exp', t('st.failed')] };
+  const [cls, label] = map[status] || ['unk', status];
+  return `<span class="pill ${cls}">${esc(label)}</span>`;
+}
+
+/* ------------------------------- data load ------------------------------- */
+async function boot() {
+  const [platforms, accounts, system, settings, jobs] = await Promise.all([
+    api('/api/platforms'),
+    api('/api/accounts'),
+    api('/api/system'),
+    api('/api/settings'),
+    api('/api/jobs'),
+  ]);
+  S.platforms = platforms;
+  S.accounts = accounts;
+  S.system = system;
+  S.settings = settings || {};
+  S.jobs = jobs;
+  S.lang = (settings && settings.lang) || 'zh';
+  render();
+  setInterval(pollJobs, 3000);
+}
+
+async function refresh() {
+  [S.accounts, S.jobs, S.settings] = await Promise.all([api('/api/accounts'), api('/api/jobs'), api('/api/settings')]);
+  render();
+}
+
+async function pollJobs() {
+  if (!S.jobs.some((j) => j.status === 'queued' || j.status === 'running')) return;
+  const jobs = await api('/api/jobs').catch(() => null);
+  if (!jobs) return;
+  S.jobs = jobs;
+  if (S.view === 'jobs' || S.view === 'dash') render();
+}
+
+/* -------------------------------- render -------------------------------- */
+function render() {
+  document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = 'CrossPost Studio';
+  const nav = [
+    ['dash', '◈', t('nav.dash')],
+    ['accounts', '◉', t('nav.accounts')],
+    ['composer', '✎', t('nav.composer')],
+    ['jobs', '⇅', t('nav.jobs')],
+    ['settings', '⚙', t('nav.settings')],
+  ];
+  const running = S.jobs.filter((j) => j.status === 'running' || j.status === 'queued').length;
+  $('#app').innerHTML = `
+    <aside class="side">
+      <div class="brand">
+        <div class="logo">C</div>
+        <div><b>CrossPost Studio</b><small>${esc(t('app.tagline'))}</small></div>
+      </div>
+      <nav class="nav">
+        ${nav.map(([k, ico, label]) => `<button data-act="nav" data-view="${k}" class="${S.view === k ? 'on' : ''}"><span class="ico">${ico}</span>${esc(label)}${k === 'jobs' && running ? ` <span class="pill run">${running}</span>` : ''}</button>`).join('')}
+      </nav>
+      <div class="side-foot">
+        <div><span class="dot" style="background:${S.system && S.system.playwright ? 'var(--ok)' : 'var(--warn)'}"></span>Playwright ${S.system && S.system.playwright ? t('set.yes') : t('set.no')}</div>
+        <div>v${S.system ? S.system.version : '-'} · local only</div>
+      </div>
+    </aside>
+    <main class="main" id="view">${view()}</main>
+    ${S.modal ? modal() : ''}`;
+}
+
+function view() {
+  if (S.view === 'accounts') return viewAccounts();
+  if (S.view === 'composer') return viewComposer();
+  if (S.view === 'jobs') return viewJobs();
+  if (S.view === 'settings') return viewSettings();
+  return viewDash();
+}
+
+function viewDash() {
+  const done = S.jobs.filter((j) => j.status === 'success').length;
+  const failed = S.jobs.filter((j) => j.status === 'failed').length;
+  const rate = done + failed ? Math.round((done / (done + failed)) * 100) + '%' : '-';
+  return `
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1>${esc(t('dash.title'))}</h1><p class="sub">${esc(t('dash.sub'))}</p></div>
+      <button class="btn primary" data-act="nav" data-view="composer">${esc(t('dash.newPost'))}</button>
+    </div>
+    <div class="grid g4">
+      <div class="card stat"><div class="k">${esc(t('dash.accounts'))}</div><div class="v">${S.accounts.length}</div><div class="meta">${S.accounts.filter((a) => a.status === 'authorized').length} active</div></div>
+      <div class="card stat"><div class="k">${esc(t('dash.platforms'))}</div><div class="v">${S.platforms.length}</div><div class="meta">${S.platforms.filter((p) => p.authType === 'token').length} API · ${S.platforms.filter((p) => p.authType === 'session').length} session</div></div>
+      <div class="card stat"><div class="k">${esc(t('dash.jobs'))}</div><div class="v">${S.jobs.length}</div><div class="meta">${S.jobs.filter((j) => j.status === 'running' || j.status === 'queued').length} in flight</div></div>
+      <div class="card stat"><div class="k">${esc(t('dash.rate'))}</div><div class="v">${rate}</div><div class="meta">${done} ok / ${failed} fail</div></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><b>${esc(t('dash.recent'))}</b><button class="btn sm ghost" data-act="nav" data-view="jobs">${esc(t('nav.jobs'))} →</button></div>
+        ${S.jobs.slice(0, 6).map((j) => `<div class="row" style="padding:9px 0;border-bottom:1px solid #1d2230">${statusPill(j.status)}<div style="flex:1;min-width:0"><div style="font-size:13px">${esc(j.postTitle || '(untitled)')}</div><div class="mono">${esc(j.platformName)} · ${esc(j.accountLabel)}</div></div><span class="mono">${esc((j.createdAt || '').slice(11, 16))}</span></div>`).join('') || `<div class="empty">${esc(t('jobs.empty'))}</div>`}
+      </div>
+      <div class="card">
+        <b>${esc(t('dash.start'))}</b>
+        <ol class="steps" style="margin-top:14px">
+          <li>${esc(t('dash.s1'))}</li>
+          <li>${esc(t('dash.s2'))}</li>
+          <li>${esc(t('dash.s3'))}</li>
+        </ol>
+      </div>
+    </div>`;
+}
+
+function viewAccounts() {
+  const groups = ['all', ...new Set(S.platforms.map((p) => p.group))];
+  const list = S.platforms.filter((p) => S.filter === 'all' || p.group === S.filter);
+  const count = (id) => S.accounts.filter((a) => a.platformId === id).length;
+  return `
+    <h1>${esc(t('acc.title'))}</h1><p class="sub">${esc(t('acc.sub'))}</p>
+    <div class="row" style="margin-bottom:14px">
+      ${groups.map((g) => `<button class="btn sm ${S.filter === g ? 'primary' : 'ghost'}" data-act="filter" data-group="${esc(g)}">${esc(g === 'all' ? t('acc.all') : groupLabel(g))}</button>`).join('')}
+    </div>
+    <div class="grid g3">
+      ${list.map((p) => `
+        <div class="pcard">
+          <div class="top">
+            <div class="plogo" style="background:${esc(p.color)}">${esc(p.name.slice(0, 1))}</div>
+            <div style="flex:1">
+              <div class="nm">${esc(p.name)}</div>
+              <div class="ty">${groupLabel(p.group)} · ${p.publishMode === 'api' ? 'API' : 'Browser'}</div>
+            </div>
+            <span class="tag ${p.authType === 'token' ? 'api' : 'sess'}">${esc(p.authType === 'token' ? t('acc.api') : t('acc.session'))}</span>
+          </div>
+          <div class="hint">${esc(p.hint || '')}</div>
+          <div class="foot">
+            <span class="mono">${count(p.id)} ${esc(t('acc.connected'))}</span>
+            <div class="spacer"></div>
+            <button class="btn sm ${count(p.id) ? '' : 'primary'}" data-act="auth" data-pid="${esc(p.id)}">${esc(count(p.id) ? t('acc.manage') : t('acc.connect'))}</button>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="card" style="margin-top:18px">
+      <b>${esc(t('acc.list'))}</b>
+      ${S.accounts.length ? `<table style="margin-top:10px">
+        <thead><tr><th>${esc(t('acc.col.platform'))}</th><th>${esc(t('acc.col.account'))}</th><th>${esc(t('acc.col.status'))}</th><th>${esc(t('acc.col.auth'))}</th><th>${esc(t('acc.col.check'))}</th><th>${esc(t('acc.col.ops'))}</th></tr></thead>
+        <tbody>${S.accounts.map((a) => {
+          const p = S.platforms.find((x) => x.id === a.platformId) || { name: a.platformId, color: '#333' };
+          return `<tr>
+            <td><div class="row" style="gap:8px"><div class="plogo" style="width:24px;height:24px;font-size:11px;background:${esc(p.color)}">${esc(p.name.slice(0, 1))}</div>${esc(p.name)}</div></td>
+            <td>${esc(a.label)}${a.lastError ? `<div class="mono" style="color:#ff9b9b">${esc(a.lastError)}</div>` : ''}</td>
+            <td>${statusPill(a.status)}</td>
+            <td class="mono">${esc(a.authType)}</td>
+            <td class="mono">${esc((a.lastCheckAt || '-').replace('T', ' ').slice(0, 16))}</td>
+            <td><button class="btn sm" data-act="verify" data-id="${esc(a.id)}">${esc(t('acc.verify'))}</button> <button class="btn sm danger" data-act="delacc" data-id="${esc(a.id)}">${esc(t('acc.del'))}</button></td>
+          </tr>`;
+        }).join('')}</tbody></table>` : `<div class="empty">${esc(t('acc.empty'))}</div>`}
+    </div>`;
+}
+
+function viewComposer() {
+  const c = S.composer;
+  return `
+    <h1>${esc(t('comp.title'))}</h1><p class="sub">${esc(t('comp.sub'))}</p>
+    <div class="composer">
+      <div class="card">
+        <label class="f"><span>${esc(t('comp.postTitle'))}</span><input id="f-title" type="text" value="${esc(c.title)}" placeholder="Post title"></label>
+        <div class="row" style="gap:14px;align-items:flex-start">
+          <label class="f" style="width:170px"><span>${esc(t('comp.format'))}</span>
+            <select id="f-format"><option value="markdown" ${c.format === 'markdown' ? 'selected' : ''}>Markdown</option><option value="html" ${c.format === 'html' ? 'selected' : ''}>HTML</option></select>
+          </label>
+          <label class="f" style="flex:1"><span>${esc(t('comp.tags'))}</span><input id="f-tags" type="text" value="${esc(c.tags)}" placeholder="ai, growth, saas"></label>
+        </div>
+        <label class="f"><span>${esc(t('comp.body'))} <span class="mono" id="count"></span></span><textarea id="f-body" class="code" rows="16" placeholder="# Hello world&#10;&#10;Write once, publish everywhere.">${esc(c.body)}</textarea></label>
+        <div class="row" style="gap:14px">
+          <label class="f" style="flex:1"><span>${esc(t('comp.cover'))}</span><input id="f-cover" type="text" value="${esc(c.coverImage)}" placeholder="https://.../cover.png"></label>
+          <label class="f" style="flex:1"><span>${esc(t('comp.canonical'))}</span><input id="f-canon" type="text" value="${esc(c.canonicalUrl)}" placeholder="https://yourblog.com/slug"></label>
+        </div>
+        <label class="chk"><input id="f-draft" type="checkbox" ${c.draft ? 'checked' : ''}> ${esc(t('comp.draft'))}</label>
+        <hr>
+        <div class="row">
+          <button class="btn" data-act="savepost">${esc(t('comp.save'))}</button>
+          <div class="spacer"></div>
+          <button class="btn primary" data-act="publish">${esc(t('comp.publish'))} →</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><b>${esc(t('comp.targets'))}</b><button class="btn sm ghost" data-act="selectall">${esc(t('comp.selectAll'))}</button></div>
+        <div class="targets" style="margin-top:12px">
+          ${S.accounts.length ? S.accounts.map((a) => {
+            const p = S.platforms.find((x) => x.id === a.platformId) || { name: a.platformId, limits: {}, color: '#333' };
+            const on = S.targets.has(a.id);
+            return `<div class="target ${on ? 'on' : ''}" data-act="toggle-target" data-id="${esc(a.id)}">
+              <input type="checkbox" ${on ? 'checked' : ''} data-act="toggle-target" data-id="${esc(a.id)}">
+              <div style="flex:1;min-width:0"><div class="nm">${esc(a.label)}</div><div class="pl">${esc(p.name)} · ${p.limits && p.limits.chars ? p.limits.chars + ' ' + esc(t('comp.limit')) : ''}</div></div>
+              ${statusPill(a.status)}
+            </div>`;
+          }).join('') : `<div class="empty">${esc(t('comp.none'))}</div>`}
+        </div>
+        <div class="mono" style="margin-top:12px">${S.targets.size} selected</div>
+      </div>
+    </div>`;
+}
+
+function viewJobs() {
+  return `
+    <h1>${esc(t('jobs.title'))}</h1><p class="sub">${esc(t('jobs.sub'))}</p>
+    <div class="card">
+      ${S.jobs.length ? `<table>
+        <thead><tr><th>${esc(t('jobs.col.target'))}</th><th>${esc(t('jobs.col.post'))}</th><th>${esc(t('jobs.col.status'))}</th><th>${esc(t('jobs.col.time'))}</th><th></th></tr></thead>
+        <tbody>${S.jobs.map((j) => `<tr data-act="job-toggle" data-id="${esc(j.id)}" style="cursor:pointer">
+          <td><b>${esc(j.platformName)}</b><div class="mono">${esc(j.accountLabel)}</div></td>
+          <td>${esc(j.postTitle || '(untitled)')}</td>
+          <td>${statusPill(j.status)}${j.error ? `<div class="mono" style="color:#ff9b9b">${esc(j.error)}</div>` : ''}</td>
+          <td class="mono">${esc((j.createdAt || '').replace('T', ' ').slice(0, 16))}</td>
+          <td>${j.resultUrl ? `<a href="${esc(j.resultUrl)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()">${esc(t('jobs.open'))}</a>` : ''}</td>
+        </tr>${S.expanded.has(j.id) ? `<tr><td colspan="5"><pre class="log">${esc((j.log || []).join('\n') || '-')}</pre></td></tr>` : ''}`).join('')}</tbody></table>` : `<div class="empty">${esc(t('jobs.empty'))}</div>`}
+    </div>`;
+}
+
+function viewSettings() {
+  return `
+    <h1>${esc(t('set.title'))}</h1><p class="sub">${esc(t('set.sub'))}</p>
+    <div class="card" style="max-width:760px">
+      <label class="chk" style="margin-bottom:14px"><input type="checkbox" id="s-dry" ${S.settings.dryRun ? 'checked' : ''} data-act="toggle-dry"> ${esc(t('set.dry'))}</label>
+      <label class="f" style="max-width:240px"><span>${esc(t('set.lang'))}</span>
+        <select id="s-lang" data-act="set-lang"><option value="zh" ${S.lang === 'zh' ? 'selected' : ''}>中文</option><option value="en" ${S.lang === 'en' ? 'selected' : ''}>English</option></select>
+      </label>
+      <hr>
+      <div class="mono">
+        <div>${esc(t('set.env'))}: node ${esc(S.system ? S.system.node : '')} · ${esc(S.system ? S.system.platform : '')}</div>
+        <div>${esc(t('set.data'))}: ${esc(S.system ? S.system.dataDir : '')}</div>
+        <div>${esc(t('set.pw'))}: ${S.system && S.system.playwright ? esc(t('set.yes')) : esc(t('set.no'))}</div>
+      </div>
+      <hr>
+      <div class="mono" style="color:#ffce6b">${esc(t('set.tip'))}</div>
+    </div>`;
+}
+
+/* --------------------------------- modal --------------------------------- */
+function modal() {
+  const p = S.platforms.find((x) => x.id === S.modal.pid);
+  if (!p) return '';
+  if (S.modal.tab === undefined)
+    S.modal.tab =
+      p.authType === 'session' && ((window.desktop && window.desktop.isDesktop) || (S.system && S.system.playwright))
+        ? 'auto'
+        : p.authType === 'token'
+        ? 'token'
+        : 'paste';
+  const body =
+    p.authType === 'token'
+      ? `<form data-act="token-form" data-pid="${esc(p.id)}">
+          ${(p.fields || []).map((f) => `<label class="f"><span>${esc(f.label)}</span><input type="text" name="${esc(f.key)}" autocomplete="off" ${f.type === 'password' ? 'type="password"' : ''} placeholder="${esc(f.label)}">${f.hint ? `<em>${esc(f.hint)}</em>` : ''}</label>`).join('')}
+          <label class="f"><span>${esc(t('auth.label'))}</span><input type="text" name="__label" placeholder="${esc(p.name)} account"></label>
+          <div class="row"><button type="button" class="btn ghost" data-act="close-modal">${esc(t('common.cancel'))}</button><div class="spacer"></div><button class="btn primary" type="submit">${esc(t('auth.save'))}</button></div>
+        </form>`
+      : `<div class="tabs">
+          <button class="${S.modal.tab === 'auto' ? 'on' : ''}" data-act="auth-tab" data-tab="auto">${esc(t('auth.tab.auto'))}</button>
+          <button class="${S.modal.tab === 'paste' ? 'on' : ''}" data-act="auth-tab" data-tab="paste">${esc(t('auth.tab.paste'))}</button>
+        </div>
+        ${S.modal.tab === 'auto'
+          ? `<p class="mono">${esc(t('auth.autoTip'))}</p>
+             ${window.desktop && window.desktop.isDesktop
+               ? `<button class="btn primary" data-act="capture-desktop" data-pid="${esc(p.id)}">${esc(t('auth.open'))} · Desktop</button>`
+               : S.system && S.system.playwright
+               ? (S.capture && S.capture.status === 'running'
+                  ? `<div class="mono" style="color:#8dc2ff">${esc(t('auth.opening'))}</div><pre class="log">${esc((S.capture.log || []).join('\n'))}</pre>`
+                  : `<button class="btn primary" data-act="capture" data-pid="${esc(p.id)}">${esc(t('auth.open'))}</button>`)
+               : `<p class="mono" style="color:#ffce6b">${esc(t('auth.noPw'))}</p>`}`
+          : `<p class="mono">${esc(t('auth.pasteTip'))}</p>
+             <form data-act="paste-form" data-pid="${esc(p.id)}">
+               <label class="f"><span>${esc(t('auth.label'))}</span><input type="text" name="__label" placeholder="${esc(p.name)} account"></label>
+               <label class="f"><span>${esc(t('auth.cookie'))}</span><textarea name="cookieString" class="code" rows="6" placeholder="auth_token=...; ct0=..."></textarea></label>
+               <div class="row"><button type="button" class="btn ghost" data-act="close-modal">${esc(t('common.cancel'))}</button><div class="spacer"></div><button class="btn primary" type="submit">${esc(t('auth.save'))}</button></div>
+             </form>`}`;
+  const existing = S.accounts.filter((a) => a.platformId === p.id);
+  return `<div class="mask" data-act="mask-close"><div class="modal" onclick="event.stopPropagation()">
+    <div class="row"><div class="plogo" style="background:${esc(p.color)}">${esc(p.name.slice(0, 1))}</div><div><h3>${esc(p.name)}</h3><p class="m-sub">${esc(p.hint || '')}</p></div></div>
+    ${body}
+    ${existing.length ? `<hr><div class="mono">${existing.map((a) => `${esc(a.label)} · ${esc(a.status)}`).join('<br>')}</div>` : ''}
+    <div class="row" style="margin-top:14px"><div class="spacer"></div><button class="btn sm ghost" data-act="close-modal">${esc(t('common.close'))}</button></div>
+  </div></div>`;
+}
+
+/* -------------------------------- actions -------------------------------- */
+function syncComposerFromDom() {
+  const c = S.composer;
+  if ($('#f-title')) c.title = $('#f-title').value;
+  if ($('#f-body')) c.body = $('#f-body').value;
+  if ($('#f-format')) c.format = $('#f-format').value;
+  if ($('#f-tags')) c.tags = $('#f-tags').value;
+  if ($('#f-cover')) c.coverImage = $('#f-cover').value;
+  if ($('#f-canon')) c.canonicalUrl = $('#f-canon').value;
+  if ($('#f-draft')) c.draft = $('#f-draft').checked;
+}
+
+async function doPublish() {
+  syncComposerFromDom();
+  if (!S.targets.size) return toast(t('comp.needTarget'), true);
+  const post = await api('/api/posts', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: S.composer.id,
+      title: S.composer.title,
+      body: S.composer.body,
+      format: S.composer.format,
+      tags: S.composer.tags.split(',').map((s) => s.trim()).filter(Boolean),
+      coverImage: S.composer.coverImage,
+      canonicalUrl: S.composer.canonicalUrl,
+      draft: S.composer.draft,
+    }),
+  });
+  S.composer.id = post.id;
+  await api('/api/publish', { method: 'POST', body: JSON.stringify({ postId: post.id, accountIds: [...S.targets] }) });
+  S.view = 'jobs';
+  S.jobs = await api('/api/jobs');
+  render();
+  toast('Jobs queued');
+}
+
+async function doSavePost() {
+  syncComposerFromDom();
+  const post = await api('/api/posts', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: S.composer.id,
+      title: S.composer.title,
+      body: S.composer.body,
+      format: S.composer.format,
+      tags: S.composer.tags.split(',').map((s) => s.trim()).filter(Boolean),
+      coverImage: S.composer.coverImage,
+      canonicalUrl: S.composer.canonicalUrl,
+      draft: true,
+    }),
+  });
+  S.composer.id = post.id;
+  toast(t('comp.saved'));
+}
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  try {
+    if (act === 'nav') {
+      if (S.view === 'composer') syncComposerFromDom();
+      S.view = el.dataset.view;
+      S.modal = null;
+      render();
+    } else if (act === 'filter') {
+      S.filter = el.dataset.group;
+      render();
+    } else if (act === 'auth') {
+      S.modal = { pid: el.dataset.pid, tab: undefined };
+      render();
+    } else if (act === 'close-modal' || act === 'mask-close') {
+      if (act === 'mask-close' && e.target !== el) return;
+      S.modal = null;
+      S.capture = null;
+      render();
+    } else if (act === 'auth-tab') {
+      S.modal.tab = el.dataset.tab;
+      render();
+    } else if (act === 'capture') {
+      const r = await api('/api/auth/browser-start', { method: 'POST', body: JSON.stringify({ platformId: el.dataset.pid }) });
+      S.capture = { id: r.sessionId, status: 'running', log: [] };
+      render();
+      const timer = setInterval(async () => {
+        const st = await api('/api/auth/status/' + S.capture.id).catch(() => null);
+        if (!st) return;
+        S.capture = st;
+        if (st.status === 'running') {
+          if (S.modal) render();
+          return;
+        }
+        clearInterval(timer);
+        await refresh();
+        S.modal = null;
+        S.capture = null;
+        render();
+        toast(st.status === 'done' ? t('auth.saved') : st.error || 'failed', st.status !== 'done');
+      }, 1500);
+    } else if (act === 'capture-desktop') {
+      const p = S.platforms.find((x) => x.id === el.dataset.pid);
+      const r = await window.desktop.openAuth({ platformId: p.id, loginUrl: p.loginUrl, detect: p.detect, timeoutMs: 300000 });
+      if (!r || r.cancelled) return toast('Cancelled', true);
+      const out = await api('/api/auth/cookies', {
+        method: 'POST',
+        body: JSON.stringify({ platformId: p.id, cookies: r.cookies }),
+      });
+      await refresh();
+      S.modal = null;
+      render();
+      toast(out.ok ? t('auth.saved') : `Saved (missing key cookie ${out.keyCookie || ''})`, !out.ok);
+    } else if (act === 'verify') {
+      const out = await api(`/api/auth/${el.dataset.id}/verify`, { method: 'POST', body: '{}' });
+      await refresh();
+      toast(out.ok ? `OK · ${out.detail}` : `FAIL · ${out.detail}`, !out.ok);
+    } else if (act === 'delacc') {
+      if (!confirm('Delete this authorization?')) return;
+      await api('/api/accounts/' + el.dataset.id, { method: 'DELETE' });
+      await refresh();
+    } else if (act === 'toggle-target') {
+      const id = el.dataset.id;
+      if (S.targets.has(id)) S.targets.delete(id);
+      else S.targets.add(id);
+      render();
+    } else if (act === 'selectall') {
+      if (S.targets.size === S.accounts.length) S.targets.clear();
+      else S.accounts.filter((a) => a.status === 'authorized').forEach((a) => S.targets.add(a.id));
+      render();
+    } else if (act === 'savepost') {
+      await doSavePost();
+    } else if (act === 'publish') {
+      await doPublish();
+    } else if (act === 'job-toggle') {
+      const id = el.dataset.id;
+      if (S.expanded.has(id)) S.expanded.delete(id);
+      else S.expanded.add(id);
+      render();
+    } else if (act === 'toggle-dry') {
+      await api('/api/settings', { method: 'POST', body: JSON.stringify({ dryRun: el.checked }) });
+      S.settings.dryRun = el.checked;
+    } else if (act === 'set-lang') {
+      S.lang = el.value;
+      await api('/api/settings', { method: 'POST', body: JSON.stringify({ lang: S.lang }) });
+      render();
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+document.addEventListener('change', async (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'set-lang') {
+    S.lang = el.value;
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({ lang: S.lang }) });
+    render();
+  }
+  if (el.dataset.act === 'toggle-dry') {
+    S.settings.dryRun = el.checked;
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({ dryRun: el.checked }) }).catch(() => {});
+  }
+});
+
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('[data-act]');
+  if (!form) return;
+  e.preventDefault();
+  const act = form.dataset.act;
+  const pid = form.dataset.pid;
+  try {
+    if (act === 'token-form') {
+      const fields = {};
+      let label = '';
+      for (const [k, v] of new FormData(form).entries()) {
+        if (k === '__label') label = v;
+        else fields[k] = v;
+      }
+      await api('/api/accounts', { method: 'POST', body: JSON.stringify({ platformId: pid, label, fields }) });
+      await refresh();
+      S.modal = null;
+      render();
+      toast(t('auth.saved'));
+    } else if (act === 'paste-form') {
+      const fd = new FormData(form);
+      const out = await api('/api/auth/paste', {
+        method: 'POST',
+        body: JSON.stringify({ platformId: pid, label: fd.get('__label'), cookieString: fd.get('cookieString') }),
+      });
+      await refresh();
+      S.modal = null;
+      render();
+      toast(out.ok ? t('auth.saved') : `Saved but missing key cookie ${out.keyCookie || ''}`, !out.ok);
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'f-body') {
+    const n = e.target.value.length;
+    const el = $('#count');
+    if (el) el.textContent = n + ' chars';
+  }
+  if (e.target.closest('#view') && S.view === 'composer') syncComposerFromDom();
+});
+
+boot().catch((e) => {
+  document.body.innerHTML = `<div style="padding:40px;font-family:monospace;color:#ff9b9b">启动失败: ${esc(e.message)}<br><br>请确认服务已运行: node server/index.js</div>`;
+});

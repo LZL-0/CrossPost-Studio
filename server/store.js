@@ -1,0 +1,201 @@
+'use strict';
+/**
+ * Local storage: single JSON file + AES-256-GCM encryption for every secret
+ * (cookies / API tokens). Key lives in data/.secret with 0600 perms and never
+ * leaves the machine, so a copied db.json is useless on its own.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const DATA_DIR = process.env.CPS_DATA_DIR || path.join(__dirname, '..', 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const KEY_FILE = path.join(DATA_DIR, '.secret');
+
+function ensureDir() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+function loadKey() {
+  ensureDir();
+  if (!fs.existsSync(KEY_FILE)) {
+    fs.writeFileSync(KEY_FILE, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+  }
+  return Buffer.from(fs.readFileSync(KEY_FILE, 'utf8').trim(), 'hex');
+}
+const KEY = loadKey();
+
+function seal(value) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', KEY, iv);
+  const data = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+  return ['enc1', iv.toString('base64'), cipher.getAuthTag().toString('base64'), data.toString('base64')].join(':');
+}
+function open(payload) {
+  if (typeof payload !== 'string' || !payload.startsWith('enc1:')) return payload;
+  const [, iv, tag, data] = payload.split(':');
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', KEY, Buffer.from(iv, 'base64'));
+    decipher.setAuthTag(Buffer.from(tag, 'base64'));
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8'));
+  } catch (e) {
+    return null;
+  }
+}
+
+const empty = { accounts: [], posts: [], jobs: [], settings: { lang: 'zh' } };
+let db = null;
+
+function read() {
+  if (db) return db;
+  try {
+    db = Object.assign({}, empty, JSON.parse(fs.readFileSync(DB_FILE, 'utf8')));
+  } catch {
+    db = JSON.parse(JSON.stringify(empty));
+  }
+  return db;
+}
+function flush() {
+  ensureDir();
+  const tmp = DB_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(read(), null, 2));
+  fs.renameSync(tmp, DB_FILE);
+}
+function uid(prefix) {
+  return (prefix || 'id') + '_' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+}
+
+/* ---------------- accounts ---------------- */
+function listAccounts() {
+  return read().accounts.map((a) => ({
+    id: a.id,
+    platformId: a.platformId,
+    label: a.label,
+    meta: a.meta || {},
+    status: a.status || 'authorized',
+    authType: a.authType,
+    createdAt: a.createdAt,
+    updatedAt: a.updatedAt,
+    lastCheckAt: a.lastCheckAt || null,
+    lastError: a.lastError || null,
+  }));
+}
+function getAccount(id) {
+  return read().accounts.find((a) => a.id === id) || null;
+}
+function getSecret(account) {
+  return open(account.secret) || {};
+}
+function saveAccount({ platformId, label, meta, secret, authType, status }) {
+  const d = read();
+  const now = new Date().toISOString();
+  const existing = d.accounts.find(
+    (a) => a.platformId === platformId && a.label && label && a.label === label
+  );
+  const rec = existing || { id: uid('acc'), platformId, createdAt: now };
+  rec.authType = authType;
+  rec.label = label || rec.label || 'account';
+  rec.meta = Object.assign({}, rec.meta, meta || {});
+  rec.status = status || 'authorized';
+  rec.updatedAt = now;
+  rec.lastError = null;
+  rec.secret = seal(secret || {});
+  if (!existing) d.accounts.push(rec);
+  flush();
+  return rec.id;
+}
+function patchAccount(id, patch) {
+  const acc = getAccount(id);
+  if (!acc) return null;
+  Object.assign(acc, patch, { updatedAt: new Date().toISOString() });
+  flush();
+  return acc;
+}
+function deleteAccount(id) {
+  const d = read();
+  const i = d.accounts.findIndex((a) => a.id === id);
+  if (i < 0) return false;
+  d.accounts.splice(i, 1);
+  flush();
+  return true;
+}
+
+/* ---------------- posts ---------------- */
+function savePost({ id, title, body, format, tags, coverImage, canonicalUrl, draft }) {
+  const d = read();
+  const now = new Date().toISOString();
+  const rec = (id && d.posts.find((p) => p.id === id)) || { id: uid('post'), createdAt: now };
+  Object.assign(rec, {
+    title: title || '',
+    body: body || '',
+    format: format || 'markdown',
+    tags: tags || [],
+    coverImage: coverImage || '',
+    canonicalUrl: canonicalUrl || '',
+    draft: draft !== false,
+    updatedAt: now,
+  });
+  if (!d.posts.includes(rec)) d.posts.unshift(rec);
+  flush();
+  return rec;
+}
+function listPosts() {
+  return read().posts;
+}
+function getPost(id) {
+  return read().posts.find((p) => p.id === id) || null;
+}
+function deletePost(id) {
+  const d = read();
+  const i = d.posts.findIndex((p) => p.id === id);
+  if (i < 0) return false;
+  d.posts.splice(i, 1);
+  flush();
+  return true;
+}
+
+/* ---------------- jobs ---------------- */
+function saveJob(job) {
+  const d = read();
+  const i = d.jobs.findIndex((j) => j.id === job.id);
+  if (i >= 0) d.jobs[i] = job;
+  else d.jobs.unshift(job);
+  d.jobs = d.jobs.slice(0, 300);
+  flush();
+  return job;
+}
+function listJobs() {
+  return read().jobs;
+}
+function getJob(id) {
+  return read().jobs.find((j) => j.id === id) || null;
+}
+
+function settings() {
+  return read().settings;
+}
+function saveSettings(patch) {
+  Object.assign(read().settings, patch || {});
+  flush();
+  return read().settings;
+}
+
+module.exports = {
+  DATA_DIR,
+  uid,
+  listAccounts,
+  getAccount,
+  getSecret,
+  saveAccount,
+  patchAccount,
+  deleteAccount,
+  savePost,
+  listPosts,
+  getPost,
+  deletePost,
+  saveJob,
+  listJobs,
+  getJob,
+  settings,
+  saveSettings,
+};

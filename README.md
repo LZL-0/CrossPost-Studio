@@ -1,0 +1,111 @@
+# CrossPost Studio
+
+海外多平台「账号授权 + 一键发布」工作台。定位与原本的 `auth helper（授权助手）` 一致，但把国内平台换成了海外平台：
+**X / LinkedIn / Facebook Page / Threads / Instagram / Pinterest / TikTok / YouTube / Reddit / Tumblr / Medium / Substack / WordPress / Ghost / Blogger / Dev.to / Hashnode**（共 17 个，可扩展）。
+
+零依赖即可运行（只用 Node 内置模块），Electron + Playwright 为可选增强。
+
+---
+
+## 1. 快速开始
+
+```bash
+cd crosspost-studio
+node server/index.js          # 或 npm start
+# 打开 http://127.0.0.1:8787
+```
+
+- **网页模式**：直接跑上面这条命令，浏览器打开就能用（授权支持「粘贴 Cookie」）。
+- **桌面模式**（推荐，和原版一样是本地桌面软件）：
+
+```bash
+npm install                   # 装 electron / electron-builder / playwright
+npm run desktop               # 启动 Electron 窗口
+npm run dist                  # 打包 Windows 安装包（NSIS）
+```
+
+- **浏览器自动抓 Cookie**（可选，网页模式用）：
+
+```bash
+npm i playwright
+npx playwright install chromium
+```
+
+装好后「账号授权 → 浏览器自动抓取」会弹出真实 Chromium，你手动登录，脚本检测到登录标记后自动把 Cookie 存下来。
+
+> 桌面模式不依赖 Playwright：Electron 自己开一个带独立分区的登录窗口，登录完成后用 `session.cookies` 抓取，逻辑见 `electron/main.js` 的 `auth:open`。
+
+---
+
+## 2. 两种授权方式（对应原软件的「授权」逻辑）
+
+| 方式 | 适用平台 | 怎么工作 |
+| --- | --- | --- |
+| **API Token** | WordPress、Ghost、Blogger、Dev.to、Hashnode、LinkedIn、Facebook、Threads、Pinterest、Reddit | 填官方凭据，发布走官方 REST / GraphQL 接口，最稳定 |
+| **登录态 Cookie** | X、Instagram、TikTok、YouTube、Medium、Substack、Tumblr | 内嵌登录窗口 → 轮询 DOM 里的登录标记（如 X 的 `[data-testid="SideNav_AccountSwitcher_Button"]`）→ 导出 cookie jar → 复用 cookie 打开发布器 |
+
+**每个平台的登录标记、编辑器选择器都写在 `server/platforms.js` 里**（`detect` / `publish.selectors`）。
+平台改版导致失效时，只改这个文件，不用碰代码逻辑 —— 这是原版把脚本一个平台一个 js 拆开的等价设计，但更集中。
+
+---
+
+## 3. 目录结构
+
+```
+crosspost-studio/
+├─ server/
+│  ├─ index.js            # 本地 HTTP 服务 + REST API + 静态资源（零依赖）
+│  ├─ store.js            # JSON 存储 + AES-256-GCM 加密（密钥在 data/.secret）
+│  ├─ platforms.js        # 平台注册表：授权方式 / 登录检测 / 选择器 / 长度限制
+│  ├─ queue.js            # 串行任务队列、失败重试、日志、账号状态回写
+│  └─ adapters/
+│     ├─ api.js           # 各平台官方 API 发布实现（含 Markdown→HTML）
+│     └─ browser.js       # Playwright：抓 Cookie / 驱动网页编辑器发布
+├─ public/                # 前端（原生 JS，无构建步骤）：仪表盘/授权/创作/任务/设置
+├─ electron/              # 桌面壳：拉起本地服务 + 原生授权窗口
+└─ data/                  # 运行时生成：db.json、.secret、sessions/（勿提交）
+```
+
+## 4. 数据与安全
+
+- 所有 Cookie / Token 落盘前用 **AES-256-GCM** 加密，密钥 `data/.secret`（0600），复制 `db.json` 到别的机器解不开。
+- 服务默认只监听 `127.0.0.1`，不对外暴露端口。
+- 不要把 `data/` 提交到 Git（`.gitignore` 已排除）。
+
+## 5. 发布流程与失败处理
+
+1. 创作页保存文章 → `POST /api/posts`
+2. 勾选目标 → `POST /api/publish` 生成每个账号一条 job
+3. 队列串行执行（每条之间 1.2s 间隔），失败自动重试 1 次
+4. `401 / 403` 会直接把账号标记为「过期/失效」，提示重新授权
+5. 任务日志逐行留存，UI 点行展开
+
+「设置 → 演练模式」开启后，浏览器型平台只把内容填进编辑器、不点最终发布，用来验证选择器。
+
+## 6. 各平台凭据获取速查
+
+| 平台 | 位置 |
+| --- | --- |
+| WordPress | 后台 用户 → 应用程序密码（用户名 + App Password，走 `/wp-json/wp/v2/posts`） |
+| Ghost | Settings → Integrations → Add custom integration（`id:secret`，现场签 JWT） |
+| Dev.to | Settings → Extensions → DEV API Keys |
+| Hashnode | Account Settings → Developer → Personal Access Token + Publication ID |
+| LinkedIn | Developer App → OAuth 2.0（scope `w_member_social`），author = `urn:li:person:...` |
+| Facebook | Graph API Explorer 取 **Page** Access Token + Page ID |
+| Threads | Threads API（user id + long-lived token） |
+| Pinterest | Developer App token + Board ID（Pin 必须有公网图片） |
+| Reddit | reddit.com/prefs/apps 建 `script` 应用（client id/secret + 账号密码 + 子版块） |
+| Blogger | Google OAuth token（1 小时过期）+ Blog ID |
+| X / Medium / Substack / Tumblr / IG / TikTok / YouTube | 无需凭据，用登录态授权 |
+
+## 7. 扩展一个新平台
+
+1. `server/platforms.js` 里加一个对象：
+   - 有官方 API：`authType:'token'` + `fields` + `publish:{mode:'api'}`
+   - 只有网页：`authType:'session'` + `loginUrl` + `detect` + `publish:{mode:'browser', composeUrl, selectors}`
+2. 若走 API：在 `server/adapters/api.js` 加同名函数 `async ({secret, post, log}) => ({id, url})`。
+3. 重启服务即可，前端自动出现新平台卡片。
+
+## 8. 合规提醒
+
+优先用官方 API；Cookie 自动化请遵守各平台服务条款、控制频率、只发布自己有权发布的内容。原版的「AI 模型授权（抓国内大模型 cookie 免费用）」这类能力**没有**移植 —— 那属于绕过付费/授权体系，不在这个工具范围内。
