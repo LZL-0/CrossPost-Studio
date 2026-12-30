@@ -127,6 +127,7 @@ crosspost-studio/
 - 配置：设置页「AI 文章生成」填 Base URL / 模型 / API Key（`POST /api/settings/ai`）。例：DeepSeek `https://api.deepseek.com/v1` + `deepseek-chat`；OpenAI `https://api.openai.com/v1` + `gpt-4o-mini`
 - 安全：API Key 用本机密钥 AES-256-GCM 加密存为 `settings.ai.apiKeyEnc`，`GET /api/settings` 只返回 `configured / baseUrl / model`，不返回 key；保存时 key 留空表示不修改旧值
 - 生成的正文固定为 Markdown；编辑器已有内容时会先确认是否覆盖
+- 兼容推理模型（如 deepseek-flash / deepseek-reasoner）：按目标字数自动设置 max_tokens（4096–16384）为思考过程预留额度；若思考过程仍耗尽额度导致正文为空，会自动关闭思考模式（`thinking: {type:'disabled'}`）重试一次
 - 未配置时会跳转设置页并提示；上游报错或超时（120 秒）以 toast 显示状态码与信息
 - 若使用 OpenAI 等海外接口，Node 进程需能直连或走代理（可开 Clash TUN 模式，或在 Base URL 填可直连的中转地址；DeepSeek 国内可直连）
 

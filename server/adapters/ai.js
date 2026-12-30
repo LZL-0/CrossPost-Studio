@@ -68,43 +68,75 @@ async function generate(config, params, materials) {
   if (!topic) throw Object.assign(new Error('请填写文章主题'), { status: 400 });
 
   const endpoint = /\/chat\/completions$/.test(baseUrl) ? baseUrl : baseUrl.replace(/\/+$/, '') + '/chat/completions';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 120000);
-  let res;
-  try {
-    res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        temperature: 0.8,
-        messages: buildMessages({ ...params, topic, materials: materials || '' }),
-      }),
-      signal: controller.signal,
-    });
-  } catch (e) {
-    const msg = e && e.name === 'AbortError' ? 'AI 接口响应超时（120 秒）' : `无法连接 AI 接口：${e.message}`;
-    throw Object.assign(new Error(msg), { status: 502, code: 'AI_NETWORK' });
-  } finally {
-    clearTimeout(timer);
-  }
-  const raw = await res.text();
-  if (!res.ok) {
-    let detail = raw.slice(0, 300);
+  const messages = buildMessages({ ...params, topic, materials: materials || '' });
+
+  async function call(extra) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 120000);
+    let res;
     try {
-      const j = JSON.parse(raw);
-      detail = (j.error && (j.error.message || j.error)) || j.message || detail;
-    } catch {}
-    throw Object.assign(new Error(`AI 接口返回 ${res.status}：${typeof detail === 'string' ? detail : JSON.stringify(detail)}`), { status: 502, code: 'AI_UPSTREAM' });
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(Object.assign({ model, temperature: 0.8, messages }, extra)),
+        signal: controller.signal,
+      });
+    } catch (e) {
+      const msg = e && e.name === 'AbortError' ? 'AI 接口响应超时（120 秒）' : `无法连接 AI 接口：${e.message}`;
+      throw Object.assign(new Error(msg), { status: 502, code: 'AI_NETWORK' });
+    } finally {
+      clearTimeout(timer);
+    }
+    const raw = await res.text();
+    if (!res.ok) {
+      let detail = raw.slice(0, 300);
+      try {
+        const j = JSON.parse(raw);
+        detail = (j.error && (j.error.message || j.error)) || j.message || detail;
+      } catch {}
+      throw Object.assign(new Error(`AI 接口返回 ${res.status}：${typeof detail === 'string' ? detail : JSON.stringify(detail)}`), { status: 502, code: 'AI_UPSTREAM' });
+    }
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw Object.assign(new Error('AI 接口返回的不是 JSON：' + raw.slice(0, 200)), { status: 502 });
+    }
+    return { data, raw };
   }
-  let data;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    throw Object.assign(new Error('AI 接口返回的不是 JSON：' + raw.slice(0, 200)), { status: 502 });
+
+  // 按目标字数给足 token 预算；对带思考过程的推理模型（如 deepseek-flash / reasoner）额外留出思考空间
+  const len = Math.max(100, Math.min(5000, parseInt((params && params.length), 10) || 800));
+  const maxTokens = len <= 400 ? 4096 : len <= 800 ? 8192 : len <= 1600 ? 12288 : 16384;
+  let { data, raw } = await call({ max_tokens: maxTokens });
+  let choice = data && data.choices && data.choices[0];
+  let msg = (choice && choice.message) || {};
+  let content = msg.content;
+
+  if (!content && msg.reasoning_content) {
+    // 思考过程把 token 预算耗尽，导致正文为空：关闭思考模式并放宽预算重试一次
+    try {
+      const retry = await call({ max_tokens: 16384, thinking: { type: 'disabled' } });
+      if (retry.data && retry.data.choices && retry.data.choices[0] && retry.data.choices[0].message && retry.data.choices[0].message.content) {
+        data = retry.data;
+        raw = retry.raw;
+        choice = retry.data.choices[0];
+        msg = choice.message;
+        content = msg.content;
+      }
+    } catch (e) {
+      // 重试失败（例如该服务不支持 thinking 参数），保留首次结果继续走下面的报错
+      const reasonLen = String(msg.reasoning_content || '').length;
+      throw Object.assign(new Error(`AI 思考过程耗尽了输出额度（思考了 ${reasonLen} 字但正文为空，finish_reason=${(choice && choice.finish_reason) || 'unknown'}），请重试或换用非推理模型：${e.message}`), { status: 502, code: 'AI_EMPTY' });
+    }
   }
-  const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (!content) throw Object.assign(new Error('AI 接口未返回内容：' + raw.slice(0, 200)), { status: 502 });
+  if (!content) {
+    const reasonLen = String(msg.reasoning_content || '').length;
+    throw Object.assign(
+      new Error(`AI 接口未返回正文（finish_reason=${(choice && choice.finish_reason) || 'unknown'}${reasonLen ? `，仅有思考过程 ${reasonLen} 字` : ''}）：` + raw.slice(0, 200)),
+      { status: 502, code: 'AI_EMPTY' }
+    );
+  }
 
   const parsed = extractJson(content);
   if (parsed && (parsed.title || parsed.body)) {
