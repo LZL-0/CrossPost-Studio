@@ -122,7 +122,21 @@ const I18N = {
     'lib.src.manual': '手动',
     'lib.untitled': '(无标题)',
     'auto.title': 'AI 自动发布',
-    'auto.sub': '按计划让 AI 自动写文章并发布到所选平台：可定时、可定量、自动去重。',
+    'auto.sub': '按计划自动从文章库挑选文章发布到所选平台：可定时、可定量、可选平台、自动去重；也可以让 AI 现场生成新文章再发布。',
+    'auto.source': '文章来源',
+    'auto.src.library': '从文章库发布（定时定量发文章库里的文章）',
+    'auto.src.generate': 'AI 现场生成并发布（生成后自动写入文章库）',
+    'auto.srcBadge.lib': '文章库',
+    'auto.srcBadge.gen': 'AI 生成',
+    'auto.pickPosts': '指定文章（不勾选则自动从整个文章库挑选未发布的，按创建时间从旧到新）',
+    'auto.pickPostsHint': '留空 = 自动挑选；勾选后只发这几篇。已发布过的会被去重跳过。',
+    'auto.postsEmpty': '文章库为空，请先在「内容创作」写文章或生成文章。',
+    'auto.pickN': '已指定 {n} 篇',
+    'auto.autoPick': '自动从文章库挑选',
+    'auto.needAiGen': '当前有「AI 生成」类型的计划，但还没有配置 AI 接口；请到「设置」填写，或把文章来源改为「从文章库发布」。',
+    'auto.progressSelecting': '正在从文章库挑选文章…',
+    'auto.countLib': '每次发布篇数',
+    'auto.summaryLib': '发布 {p} 篇 · 排队发布 {q} 个任务 · 跳过重复 {s} 个',
     'auto.new': '+ 新建自动发布',
     'auto.empty': '还没有自动发布计划，点右上角「新建自动发布」创建第一个。',
     'auto.needAi': '还没有配置 AI 接口，自动发布无法生成文章；请先到「设置」填写 Base URL、模型和 API Key。',
@@ -143,7 +157,7 @@ const I18N = {
     'auto.runAt': '执行时间',
     'auto.targets': '发布平台 / 账号',
     'auto.targetsEmpty': '还没有已授权账号，请先到「账号授权」连接平台。',
-    'auto.dedupe': '去重发布：生成时不与文章库已有文章重复；已成功发布过该文章的账号不再重复发',
+    'auto.dedupe': '去重发布：生成时不与文章库已有文章重复；已成功发布过该文章的账号不再重复发（文章库模式同样生效）',
     'auto.enabled': '保存后启用此计划',
     'auto.save': '保存计划',
     'auto.saved': '自动发布计划已保存',
@@ -349,7 +363,21 @@ const I18N = {
     'lib.src.manual': 'Manual',
     'lib.untitled': '(untitled)',
     'auto.title': 'AI auto-publish',
-    'auto.sub': 'Let AI write articles on a schedule and publish them to selected platforms: timed, quantified and deduplicated.',
+    'auto.sub': 'Automatic publishing from your article library on a schedule: timed, quantified, platform-selectable and deduplicated. AI can also generate new articles first.',
+    'auto.source': 'Article source',
+    'auto.src.library': 'Publish from article library (scheduled library publishing)',
+    'auto.src.generate': 'Generate with AI then publish (saved to library)',
+    'auto.srcBadge.lib': 'Library',
+    'auto.srcBadge.gen': 'AI generated',
+    'auto.pickPosts': 'Pick specific articles (leave unchecked to auto-pick unpublished ones from the whole library, oldest first)',
+    'auto.pickPostsHint': 'Empty = auto pick; checked = only those articles. Already-published ones are skipped by dedupe.',
+    'auto.postsEmpty': 'Library is empty. Write or generate articles in Composer first.',
+    'auto.pickN': '{n} selected',
+    'auto.autoPick': 'Auto pick from library',
+    'auto.needAiGen': 'Some plans use "AI generate" source but AI API is not configured. Set it in Settings, or switch the source to article library.',
+    'auto.progressSelecting': 'Picking articles from library...',
+    'auto.countLib': 'Articles to publish per run',
+    'auto.summaryLib': '{p} published · {q} jobs queued · {s} duplicates skipped',
     'auto.new': '+ New auto-publish',
     'auto.empty': 'No auto-publish plan yet. Click "New auto-publish" to create one.',
     'auto.needAi': 'AI API is not configured yet. Set Base URL, model and API key in Settings first.',
@@ -370,7 +398,7 @@ const I18N = {
     'auto.runAt': 'Run at',
     'auto.targets': 'Target platforms / accounts',
     'auto.targetsEmpty': 'No authorized account yet. Connect a platform in Accounts first.',
-    'auto.dedupe': 'Deduplicate: never generate what is already in the library; never publish the same article to an account twice',
+    'auto.dedupe': 'Deduplicate: skip articles already in the library when generating; never publish the same article to an account twice (also applies to library mode)',
     'auto.enabled': 'Enable this plan after saving',
     'auto.save': 'Save plan',
     'auto.saved': 'Auto-publish plan saved',
@@ -788,35 +816,45 @@ function autoPill(p) {
 function viewAuto() {
   const plans = S.autos || [];
   const aiOk = S.settings && S.settings.ai && S.settings.ai.configured;
+  const needAi = plans.some((p) => p.source === 'generate');
   return `
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div><h1>${esc(t('auto.title'))}</h1><p class="sub">${esc(t('auto.sub'))}</p></div>
       <button class="btn primary" data-act="auto-new">${esc(t('auto.new'))}</button>
     </div>
-    ${!aiOk ? `<div class="card" style="margin-bottom:14px;color:#ffce6b">${esc(t('auto.needAi'))}</div>` : ''}
+    ${!aiOk && needAi ? `<div class="card" style="margin-bottom:14px;color:#ffce6b">${esc(t('auto.needAiGen'))}</div>` : ''}
     ${plans.length
       ? plans.map((p) => {
-          const s = p.schedule || {};
+          const isLib = p.source !== 'generate';
           const accs = (p.accountIds || []).map((id) => S.accounts.find((a) => a.id === id)).filter(Boolean);
           const topicLines = String(p.topics || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
           const sum = p.lastSummary;
           const progress = p.running && p.progress
             ? p.progress.phase === 'writing'
               ? t('auto.progressWriting').replace('{i}', p.progress.current || 1).replace('{n}', p.progress.total || p.count)
+              : p.progress.phase === 'selecting'
+              ? t('auto.progressSelecting')
               : t('auto.progressPublishing')
+            : '';
+          const pickCount = (p.postIds || []).length;
+          const sumText = sum
+            ? isLib
+              ? t('auto.summaryLib').replace('{p}', sum.published || 0).replace('{q}', sum.jobsQueued || 0).replace('{s}', (sum.skippedDup || 0) + (sum.jobsSkipped || 0))
+              : t('auto.summary').replace('{g}', sum.generated || 0).replace('{q}', sum.jobsQueued || 0).replace('{s}', (sum.skippedDup || 0) + (sum.jobsSkipped || 0))
             : '';
           return `<div class="card" style="margin-bottom:14px">
             <div class="row" style="justify-content:space-between;align-items:flex-start">
               <div>
                 <div class="row" style="gap:8px"><b style="font-size:15px">${esc(p.name)}</b>${autoPill(p)}
+                  <span class="pill ${isLib ? 'run' : 'q'}">${esc(isLib ? t('auto.srcBadge.lib') : t('auto.srcBadge.gen'))}</span>
                   <span class="pill q">${esc(autoScheduleText(p))}</span>
                   <span class="pill q">${esc(t('auto.perRun').replace('{n}', p.count))}</span>
                   <span class="pill ${p.dedupe !== false ? 'ok' : 'q'}">${esc(p.dedupe !== false ? t('auto.dedupeOn') : t('auto.dedupeOff'))}</span>
                 </div>
-                <div class="mono" style="margin-top:6px;opacity:.8">${esc(topicLines.slice(0, 2).join(' / '))}${topicLines.length > 2 ? ` 等 ${topicLines.length} 个选题` : ''}</div>
+                <div class="mono" style="margin-top:6px;opacity:.8">${isLib ? esc(pickCount ? t('auto.pickN').replace('{n}', pickCount) : t('auto.autoPick')) : esc(topicLines.slice(0, 2).join(' / ')) + (topicLines.length > 2 ? ` 等 ${topicLines.length} 个选题` : '')}</div>
                 <div class="mono" style="margin-top:4px;opacity:.8">${esc(accs.map((a) => a.label).join('、') || '-')} · ${esc(t('auto.accountsN').replace('{n}', accs.length))}</div>
                 ${progress ? `<div class="mono" style="margin-top:6px;color:#8dc2ff">${esc(progress)}</div>` : ''}
-                ${p.lastRunAt ? `<div class="mono" style="margin-top:6px;opacity:.75">${esc(t('auto.lastRun'))}: ${esc(fmtLocalTime(p.lastRunAt))}${sum ? ' · ' + esc(t('auto.summary').replace('{g}', sum.generated || 0).replace('{q}', sum.jobsQueued || 0).replace('{s}', (sum.skippedDup || 0) + (sum.jobsSkipped || 0))) : ''}</div>` : `<div class="mono" style="margin-top:6px;opacity:.6">${esc(t('auto.lastRun'))}: ${esc(t('auto.never'))}</div>`}
+                ${p.lastRunAt ? `<div class="mono" style="margin-top:6px;opacity:.75">${esc(t('auto.lastRun'))}: ${esc(fmtLocalTime(p.lastRunAt))}${sum ? ' · ' + esc(sumText) : ''}</div>` : `<div class="mono" style="margin-top:6px;opacity:.6">${esc(t('auto.lastRun'))}: ${esc(t('auto.never'))}</div>`}
                 ${p.lastError ? `<div class="mono" style="margin-top:4px;color:#ff9b9b">${esc(p.lastError)}</div>` : ''}
               </div>
               <div style="text-align:right;flex:none">
@@ -837,28 +875,50 @@ function viewAuto() {
 
 function autoModal() {
   const d = (S.modal && S.modal.draft) || {};
+  const isGen = d.source === 'generate';
   const s = d.schedule || { type: 'daily', time: '09:00', intervalHours: 6, runAt: '' };
   const st = s.type || 'daily';
   const tone = d.tone || 'professional';
   const length = String(d.length || 800);
   const lang = d.language || S.lang;
   const selected = new Set(d.accountIds || []);
+  const picked = new Set(d.postIds || []);
   const disp = (k) => (st === k ? 'block' : 'none');
   return `<div class="mask" data-act="mask-close"><div class="modal" style="max-width:720px">
     <div class="row" style="justify-content:space-between"><h3>${esc(d.id ? t('auto.editTitle') : t('auto.newTitle'))}</h3><button type="button" class="btn sm ghost" data-act="close-modal">✕</button></div>
     <form data-act="auto-form" data-id="${esc(d.id || '')}">
       <label class="f"><span>${esc(t('auto.name'))}</span><input type="text" name="name" value="${esc(d.name || 'AI 自动发布')}" placeholder="AI 自动发布"></label>
-      <label class="f"><span>${esc(t('auto.topics'))} *</span><textarea name="topics" rows="3" required placeholder="${esc(t('auto.topicsPh'))}">${esc(d.topics || '')}</textarea><em>${esc(t('auto.topicsHint'))}</em></label>
-      <div class="row" style="gap:14px;align-items:flex-start">
-        <label class="f" style="flex:1"><span>${esc(t('ai.tone'))}</span><select name="tone">${['professional', 'casual', 'marketing', 'educational', 'story'].map((k) => `<option value="${k}" ${tone === k ? 'selected' : ''}>${esc(t('ai.tone.' + k))}</option>`).join('')}</select></label>
-        <label class="f" style="width:120px"><span>${esc(t('ai.length'))}</span><select name="length">${['400', '800', '1200', '2000'].map((k) => `<option value="${k}" ${length === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-        <label class="f" style="width:140px"><span>${esc(t('auto.count'))}</span><input type="number" name="count" min="1" max="20" step="1" value="${esc(d.count || 1)}" required></label>
-        <label class="f" style="width:120px"><span>${esc(t('ai.lang'))}</span><select name="language"><option value="zh" ${lang === 'zh' ? 'selected' : ''}>${esc(t('ai.langZh'))}</option><option value="en" ${lang === 'en' ? 'selected' : ''}>${esc(t('ai.langEn'))}</option></select></label>
+      <label class="f"><span>${esc(t('auto.source'))}</span>
+        <select name="source" data-act="auto-source">
+          <option value="library" ${!isGen ? 'selected' : ''}>${esc(t('auto.src.library'))}</option>
+          <option value="generate" ${isGen ? 'selected' : ''}>${esc(t('auto.src.generate'))}</option>
+        </select>
+      </label>
+      <div class="src-fields" data-src="library" style="display:${isGen ? 'none' : 'block'}">
+        <div class="f"><span style="display:block;font-size:12px;color:var(--muted);margin-bottom:5px">${esc(t('auto.pickPosts'))}</span>
+          <div class="targets" style="max-height:170px">
+            ${S.posts.length
+              ? S.posts.map((p) => `<label class="target"><input type="checkbox" name="posts" value="${esc(p.id)}" ${picked.has(p.id) ? 'checked' : ''}><div style="flex:1;min-width:0"><div class="nm">${esc(p.title || t('lib.untitled'))}</div><div class="pl">${esc(t(p.source === 'ai' ? 'lib.src.ai' : 'lib.src.manual'))} · ${String((p.body || '').length)} 字</div></div></label>`).join('')
+              : `<div class="empty">${esc(t('auto.postsEmpty'))}</div>`}
+          </div>
+          <em style="font-style:normal;color:#5c6579;font-size:11px;display:block;margin-top:5px">${esc(t('auto.pickPostsHint'))}</em>
+        </div>
       </div>
-      <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" value="${esc(d.keywords || '')}" placeholder="SEO, Shopify, 跨境电商"></label>
-      <label class="f"><span>${esc(t('ai.extra'))}</span><input type="text" name="extra" value="${esc(d.extra || '')}" placeholder="${esc(t('ai.extraPh'))}"></label>
+      <div class="src-fields" data-src="generate" style="display:${isGen ? 'block' : 'none'}">
+        <label class="f"><span>${esc(t('auto.topics'))} *</span><textarea name="topics" rows="3" ${isGen ? 'required' : ''} placeholder="${esc(t('auto.topicsPh'))}">${esc(d.topics || '')}</textarea><em>${esc(t('auto.topicsHint'))}</em></label>
+        <div class="row" style="gap:14px;align-items:flex-start">
+          <label class="f" style="flex:1"><span>${esc(t('ai.tone'))}</span><select name="tone">${['professional', 'casual', 'marketing', 'educational', 'story'].map((k) => `<option value="${k}" ${tone === k ? 'selected' : ''}>${esc(t('ai.tone.' + k))}</option>`).join('')}</select></label>
+          <label class="f" style="width:120px"><span>${esc(t('ai.length'))}</span><select name="length">${['400', '800', '1200', '2000'].map((k) => `<option value="${k}" ${length === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+          <label class="f" style="width:120px"><span>${esc(t('ai.lang'))}</span><select name="language"><option value="zh" ${lang === 'zh' ? 'selected' : ''}>${esc(t('ai.langZh'))}</option><option value="en" ${lang === 'en' ? 'selected' : ''}>${esc(t('ai.langEn'))}</option></select></label>
+        </div>
+        <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" value="${esc(d.keywords || '')}" placeholder="SEO, Shopify, 跨境电商"></label>
+        <label class="f"><span>${esc(t('ai.extra'))}</span><input type="text" name="extra" value="${esc(d.extra || '')}" placeholder="${esc(t('ai.extraPh'))}"></label>
+        ${S.kb.length ? `<label class="chk" style="margin-bottom:12px"><input type="checkbox" name="useKb" ${d.useKb === false ? '' : 'checked'}> ${esc(t('ai.useKb'))}</label>` : ''}
+      </div>
+      <div class="row" style="gap:16px;align-items:flex-end;margin-bottom:12px">
+        <label class="f" style="width:220px;margin:0"><span data-role="countLabel">${esc(isGen ? t('auto.count') : t('auto.countLib'))}</span><input type="number" name="count" min="1" max="20" step="1" value="${esc(d.count || 1)}" required></label>
+      </div>
       <div class="row" style="gap:16px;margin-bottom:12px">
-        ${S.kb.length ? `<label class="chk"><input type="checkbox" name="useKb" ${d.useKb === false ? '' : 'checked'}> ${esc(t('ai.useKb'))}</label>` : ''}
         <label class="chk"><input type="checkbox" name="dedupe" ${d.dedupe === false ? '' : 'checked'}> ${esc(t('auto.dedupe'))}</label>
       </div>
       <b>${esc(t('auto.sched'))}</b>
@@ -1205,6 +1265,8 @@ document.addEventListener('click', async (e) => {
         type: 'auto',
         draft: {
           name: t('auto.title'),
+          source: 'library',
+          postIds: [],
           topics: '',
           tone: 'professional',
           length: 800,
@@ -1323,6 +1385,18 @@ document.addEventListener('change', async (e) => {
       });
     }
   }
+  if (el.dataset.act === 'auto-source') {
+    const form = el.closest('form');
+    if (form) {
+      form.querySelectorAll('.src-fields').forEach((node) => {
+        node.style.display = node.dataset.src === el.value ? 'block' : 'none';
+      });
+      const topics = form.querySelector('textarea[name="topics"]');
+      if (topics) topics.required = el.value === 'generate';
+      const lbl = form.querySelector('[data-role="countLabel"]');
+      if (lbl) lbl.textContent = el.value === 'generate' ? t('auto.count') : t('auto.countLib');
+    }
+  }
   if (el.dataset.act === 'kb-file') {
     const files = [...(el.files || [])];
     el.value = '';
@@ -1383,8 +1457,11 @@ document.addEventListener('submit', async (e) => {
       toast(out.ok ? t('auth.saved') : `Saved but missing key cookie ${out.keyCookie || ''}`, !out.ok);
     } else if (act === 'auto-form') {
       const fd = new FormData(form);
+      const source = fd.get('source') === 'generate' ? 'generate' : 'library';
       const body = {
         name: fd.get('name'),
+        source,
+        postIds: fd.getAll('posts'),
         topics: fd.get('topics'),
         tone: fd.get('tone'),
         length: Number(fd.get('length')) || 800,
@@ -1404,6 +1481,7 @@ document.addEventListener('submit', async (e) => {
         accountIds: fd.getAll('accounts'),
       };
       if (form.dataset.id) body.id = form.dataset.id;
+      if (source === 'generate' && !String(body.topics || '').trim()) throw new Error(t('auto.topics') + ' *');
       if (body.schedule.type === 'once' && !body.schedule.runAt) throw new Error('请选择一次性执行时间');
       await api('/api/autos', { method: 'POST', body: JSON.stringify(body) });
       S.modal = null;

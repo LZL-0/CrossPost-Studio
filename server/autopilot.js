@@ -69,8 +69,9 @@ function normalizePlan(raw, existing) {
   // schedule 合并而不是整体替换，方便只传部分字段
   const schedIn = Object.assign({}, base.schedule || {}, (raw && raw.schedule) || {});
   const name = String(merged.name || '').trim().slice(0, 80) || 'AI 自动发布';
+  const source = merged.source === 'generate' ? 'generate' : 'library';
   const topics = String(merged.topics || '').trim();
-  if (!parseTopics(topics).length) throw bad('请至少填写一个选题（每行一个）');
+  if (source === 'generate' && !parseTopics(topics).length) throw bad('请至少填写一个选题（每行一个）');
   const count = Math.max(1, Math.min(20, parseInt(merged.count, 10) || 1));
   const type = ['daily', 'interval', 'once'].includes(schedIn.type) ? schedIn.type : 'daily';
   const time = /^\d{1,2}:\d{2}$/.test(String(schedIn.time || '')) ? String(schedIn.time) : '09:00';
@@ -84,12 +85,18 @@ function normalizePlan(raw, existing) {
   const accountIds = [...new Set(wanted)].filter((id) => store.getAccount(id));
   if (!accountIds.length) throw bad('请至少选择一个已授权的发布账号');
 
+  // 文章库模式：可选指定文章（不指定则自动从整个文章库挑选未发布的）
+  const wantedPosts = Array.isArray(merged.postIds) ? [...new Set(merged.postIds.map(String))] : [];
+  const postIds = wantedPosts.filter((id) => store.getPost(id));
+
   const tone = ['professional', 'casual', 'marketing', 'educational', 'story'].includes(merged.tone) ? merged.tone : 'professional';
   const length = Math.max(100, Math.min(5000, parseInt(merged.length, 10) || 800));
   const language = merged.language === 'en' ? 'en' : 'zh';
 
   return {
     name,
+    source,
+    postIds,
     topics,
     tone,
     length,
@@ -186,79 +193,104 @@ async function runPlan(id, trigger) {
   };
 
   try {
-    setProgress(id, { running: true, progress: { phase: 'writing', current: 0, total: plan.count } });
-    const cfg = store.getAiConfig();
-    if (!cfg.baseUrl || !cfg.model || !cfg.apiKey) throw new Error('还没有配置 AI 接口，请先到「设置」填写');
+    const source = plan.source === 'generate' ? 'generate' : 'library';
+    setProgress(id, { running: true, progress: { phase: source === 'library' ? 'selecting' : 'writing', current: 0, total: plan.count } });
     const accounts = plan.accountIds.map((aid) => store.getAccount(aid)).filter(Boolean);
     if (!accounts.length) throw new Error('所选发布账号不存在或已被删除');
 
-    const topics = parseTopics(plan.topics);
-    let topicIndex = Number(plan.topicIndex) || 0;
-    const existingPosts = store.listPosts();
-    const titleSet = new Set(existingPosts.map((p) => normTitle(p.title)).filter(Boolean));
-    const bodySet = new Set(existingPosts.map((p) => normBodyHash(p.body)).filter(Boolean));
-    const libraryTitles = existingPosts.map((p) => p.title).filter(Boolean).slice(0, 20);
     const made = [];
     const titles = [];
     const genErrors = [];
     let failedGen = 0;
     let skippedDup = 0;
+    let topicIndex = Number(plan.topicIndex) || 0;
 
-    for (let i = 0; i < plan.count; i++) {
-      setProgress(id, { progress: { phase: 'writing', current: i + 1, total: plan.count } });
-      const topic = topics[topicIndex % topics.length];
-      let okPost = null;
-      let lastDup = '';
-      for (let attempt = 0; attempt < 3 && !okPost; attempt++) {
-        const extraParts = [];
-        if (plan.extra) extraParts.push(plan.extra);
-        if (plan.count > 1) extraParts.push(`这是同一主题下的第 ${i + 1} 篇，请选择与之前不同的切入角度、结构和标题，避免内容重复。`);
-        const avoidTitles = [...titles, ...libraryTitles].filter(Boolean).slice(0, 25);
-        if (plan.dedupe && avoidTitles.length) extraParts.push(`不要与以下已有标题重复：${avoidTitles.join('；')}`);
-        if (lastDup) extraParts.push(`上一次生成的内容与文章库已有文章重复（${lastDup}），请换一个完全不同的角度、结构和标题重写。`);
-        let materials = '';
-        if (plan.useKb !== false) {
-          const docs = store.listKnowledgeFull();
-          if (docs.length) {
-            const ctx = kb.buildContext(docs, [topic, plan.keywords, extraParts.join(' ')].join(' '));
-            materials = ctx.text;
-          }
+    if (source === 'library') {
+      // 文章库模式：从文章库挑选未发布过的文章（按创建时间从旧到新），去重跳过已发布/排队中的
+      setProgress(id, { progress: { phase: 'selecting', current: 0, total: plan.count } });
+      const wantedIds = Array.isArray(plan.postIds) ? plan.postIds : [];
+      const candidates = store
+        .listPosts()
+        .filter((p) => (!wantedIds.length || wantedIds.includes(p.id)) && (p.title || p.body))
+        .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+      for (const post of candidates) {
+        if (made.length >= plan.count) break;
+        const eligible = accounts.some((acc) => !(plan.dedupe !== false && (store.isPublishedTo(post.id, acc.id) || hasQueuedOrDoneJob(post.id, acc.id))));
+        if (!eligible) {
+          skippedDup += 1;
+          continue;
         }
-        try {
-          const out = await ai.generate(
-            cfg,
-            { topic, tone: plan.tone, length: plan.length, language: plan.language, keywords: plan.keywords, extra: extraParts.join(' ') },
-            materials
-          );
-          const tk = normTitle(out.title);
-          const bk = normBodyHash(out.body);
-          if (plan.dedupe && ((tk && titleSet.has(tk)) || (bk && bodySet.has(bk)))) {
-            lastDup = out.title || '正文重复';
-            continue;
-          }
-          const saved = store.savePost({
-            title: out.title || topic,
-            body: out.body || '',
-            format: 'markdown',
-            tags: out.tags || [],
-            coverImage: '',
-            canonicalUrl: '',
-            draft: true,
-            source: 'ai',
-          });
-          if (tk) titleSet.add(tk);
-          if (bk) bodySet.add(bk);
-          okPost = saved;
-          titles.push(saved.title);
-        } catch (e) {
-          genErrors.push(e.message);
-          break;
-        }
+        made.push(post);
+        titles.push(post.title || '(untitled)');
       }
-      topicIndex += 1;
-      if (okPost) made.push(okPost);
-      else if (lastDup) skippedDup += 1;
-      else failedGen += 1;
+      if (!made.length) {
+        throw new Error('没有可发布的文章：文章库为空，或所选文章都已发布过 / 正在发布队列中');
+      }
+    } else {
+      const cfg = store.getAiConfig();
+      if (!cfg.baseUrl || !cfg.model || !cfg.apiKey) throw new Error('还没有配置 AI 接口，请先到「设置」填写');
+      const topics = parseTopics(plan.topics);
+      const existingPosts = store.listPosts();
+      const titleSet = new Set(existingPosts.map((p) => normTitle(p.title)).filter(Boolean));
+      const bodySet = new Set(existingPosts.map((p) => normBodyHash(p.body)).filter(Boolean));
+      const libraryTitles = existingPosts.map((p) => p.title).filter(Boolean).slice(0, 20);
+
+      for (let i = 0; i < plan.count; i++) {
+        setProgress(id, { progress: { phase: 'writing', current: i + 1, total: plan.count } });
+        const topic = topics[topicIndex % topics.length];
+        let okPost = null;
+        let lastDup = '';
+        for (let attempt = 0; attempt < 3 && !okPost; attempt++) {
+          const extraParts = [];
+          if (plan.extra) extraParts.push(plan.extra);
+          if (plan.count > 1) extraParts.push(`这是同一主题下的第 ${i + 1} 篇，请选择与之前不同的切入角度、结构和标题，避免内容重复。`);
+          const avoidTitles = [...titles, ...libraryTitles].filter(Boolean).slice(0, 25);
+          if (plan.dedupe && avoidTitles.length) extraParts.push(`不要与以下已有标题重复：${avoidTitles.join('；')}`);
+          if (lastDup) extraParts.push(`上一次生成的内容与文章库已有文章重复（${lastDup}），请换一个完全不同的角度、结构和标题重写。`);
+          let materials = '';
+          if (plan.useKb !== false) {
+            const docs = store.listKnowledgeFull();
+            if (docs.length) {
+              const ctx = kb.buildContext(docs, [topic, plan.keywords, extraParts.join(' ')].join(' '));
+              materials = ctx.text;
+            }
+          }
+          try {
+            const out = await ai.generate(
+              cfg,
+              { topic, tone: plan.tone, length: plan.length, language: plan.language, keywords: plan.keywords, extra: extraParts.join(' ') },
+              materials
+            );
+            const tk = normTitle(out.title);
+            const bk = normBodyHash(out.body);
+            if (plan.dedupe && ((tk && titleSet.has(tk)) || (bk && bodySet.has(bk)))) {
+              lastDup = out.title || '正文重复';
+              continue;
+            }
+            const saved = store.savePost({
+              title: out.title || topic,
+              body: out.body || '',
+              format: 'markdown',
+              tags: out.tags || [],
+              coverImage: '',
+              canonicalUrl: '',
+              draft: true,
+              source: 'ai',
+            });
+            if (tk) titleSet.add(tk);
+            if (bk) bodySet.add(bk);
+            okPost = saved;
+            titles.push(saved.title);
+          } catch (e) {
+            genErrors.push(e.message);
+            break;
+          }
+        }
+        topicIndex += 1;
+        if (okPost) made.push(okPost);
+        else if (lastDup) skippedDup += 1;
+        else failedGen += 1;
+      }
     }
 
     // 发布阶段：每篇 × 每个所选账号，已成功发布过 / 已在队列中的自动跳过
@@ -281,11 +313,16 @@ async function runPlan(id, trigger) {
       }
     }
 
-    const generated = made.length;
-    const lastStatus = generated === 0 ? 'failed' : failedGen === 0 ? 'success' : 'partial';
+    let lastStatus;
     let lastError = null;
-    if (generated === 0) {
-      lastError = genErrors[0] || (skippedDup ? `生成的 ${skippedDup} 篇均与文章库已有文章重复，已跳过` : 'AI 未生成任何文章');
+    if (source === 'library') {
+      lastStatus = jobsQueued > 0 ? (jobsSkipped > 0 ? 'partial' : 'success') : 'failed';
+      if (!jobsQueued) lastError = genErrors[0] || '没有可发布的文章：候选文章都已发布过 / 正在发布队列中';
+    } else {
+      lastStatus = made.length === 0 ? 'failed' : failedGen === 0 ? 'success' : 'partial';
+      if (made.length === 0) {
+        lastError = genErrors[0] || (skippedDup ? `生成的 ${skippedDup} 篇均与文章库已有文章重复，已跳过` : 'AI 未生成任何文章');
+      }
     }
     finish({
       running: false,
@@ -297,7 +334,9 @@ async function runPlan(id, trigger) {
       lastSummary: {
         at: startedAt,
         trigger: trigger || 'schedule',
-        generated,
+        source,
+        generated: source === 'library' ? 0 : made.length,
+        published: source === 'library' ? made.length : 0,
         failedGen,
         skippedDup,
         jobsQueued,
@@ -316,8 +355,10 @@ async function runPlan(id, trigger) {
       lastSummary: {
         at: startedAt,
         trigger: trigger || 'schedule',
+        source: plan.source === 'generate' ? 'generate' : 'library',
         generated: 0,
-        failedGen: plan.count,
+        published: 0,
+        failedGen: plan.source === 'generate' ? plan.count : 0,
         skippedDup: 0,
         jobsQueued: 0,
         jobsSkipped: 0,
@@ -352,8 +393,10 @@ function runNow(id) {
   const plan = store.getAuto(id);
   if (!plan) throw bad('自动发布计划不存在', 404);
   if (busy.has(id)) throw bad('该计划正在运行中', 409);
-  const cfg = store.getAiConfig();
-  if (!cfg.baseUrl || !cfg.model || !cfg.apiKey) throw bad('还没有配置 AI 接口，请先到「设置」填写');
+  if (plan.source === 'generate') {
+    const cfg = store.getAiConfig();
+    if (!cfg.baseUrl || !cfg.model || !cfg.apiKey) throw bad('还没有配置 AI 接口，请先到「设置」填写');
+  }
   busy.add(id);
   // 立刻返回，后台执行
   setImmediate(() => {
