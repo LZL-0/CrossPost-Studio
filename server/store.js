@@ -121,7 +121,7 @@ function deleteAccount(id) {
 }
 
 /* ---------------- posts ---------------- */
-function savePost({ id, title, body, format, tags, coverImage, canonicalUrl, draft }) {
+function savePost({ id, title, body, format, tags, coverImage, canonicalUrl, draft, source }) {
   const d = read();
   const now = new Date().toISOString();
   const rec = (id && d.posts.find((p) => p.id === id)) || { id: uid('post'), createdAt: now };
@@ -133,6 +133,7 @@ function savePost({ id, title, body, format, tags, coverImage, canonicalUrl, dra
     coverImage: coverImage || '',
     canonicalUrl: canonicalUrl || '',
     draft: draft !== false,
+    source: source || rec.source || 'manual',
     updatedAt: now,
   });
   if (!d.posts.includes(rec)) d.posts.unshift(rec);

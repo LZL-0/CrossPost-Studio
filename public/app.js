@@ -7,6 +7,7 @@ const I18N = {
     'nav.dash': '仪表盘',
     'nav.accounts': '账号授权',
     'nav.composer': '内容创作',
+    'nav.library': '文章库',
     'nav.kb': '知识库',
     'nav.jobs': '发布任务',
     'nav.settings': '设置',
@@ -91,7 +92,7 @@ const I18N = {
     'ai.submit': '开始生成',
     'ai.cancel': '取消',
     'ai.generating': 'AI 正在写作，请稍候…',
-    'ai.done': '已生成并填入编辑器',
+    'ai.done': '已生成并存入文章库',
     'ai.overwrite': '生成结果将覆盖当前标题和正文，继续？',
     'ai.notConfigured': '还没有配置 AI 接口，请先到「设置」填写 Base URL、模型和 API Key。',
     'ai.goSettings': '去设置',
@@ -99,6 +100,22 @@ const I18N = {
     'ai.kbCount': '共 {n} 篇，生成时按主题自动挑选最相关的',
     'ai.kbEmpty': '知识库为空（可在「知识库」页导入素材）',
     'ai.kbUsed': '已引用素材：{names}',
+    'lib.title': '文章库',
+    'lib.sub': 'AI 生成的每一篇文章和手动保存的草稿都会自动入库，随时可编辑并选择账号发布。',
+    'lib.empty': '文章库还是空的。去「内容创作」写一篇，或用「✦ AI 生成文章」生成。',
+    'lib.col.title': '标题',
+    'lib.col.tags': '标签',
+    'lib.col.chars': '字数',
+    'lib.col.source': '来源',
+    'lib.col.time': '更新时间',
+    'lib.col.ops': '操作',
+    'lib.edit': '编辑 / 发布',
+    'lib.del': '删除',
+    'lib.delConfirm': '删除这篇文章？（已发布的内容不受影响）',
+    'lib.deleted': '已删除',
+    'lib.src.ai': 'AI 生成',
+    'lib.src.manual': '手动',
+    'lib.untitled': '(无标题)',
     'kb.title': '知识库',
     'kb.sub': '导入产品资料、过往文章、FAQ 等文件，AI 写作时会自动挑选相关素材引用。',
     'kb.import': '＋ 导入文件',
@@ -167,6 +184,7 @@ const I18N = {
     'nav.dash': 'Dashboard',
     'nav.accounts': 'Accounts',
     'nav.composer': 'Composer',
+    'nav.library': 'Library',
     'nav.kb': 'Knowledge',
     'nav.jobs': 'Jobs',
     'nav.settings': 'Settings',
@@ -251,7 +269,7 @@ const I18N = {
     'ai.submit': 'Generate',
     'ai.cancel': 'Cancel',
     'ai.generating': 'Writing, please wait...',
-    'ai.done': 'Generated and filled into the editor',
+    'ai.done': 'Generated and saved to library',
     'ai.overwrite': 'This will overwrite the current title and body. Continue?',
     'ai.notConfigured': 'AI API not configured yet. Set Base URL, model and API key in Settings first.',
     'ai.goSettings': 'Open settings',
@@ -259,6 +277,22 @@ const I18N = {
     'ai.kbCount': '{n} doc(s), most relevant picked automatically',
     'ai.kbEmpty': 'Knowledge base is empty (import material in the Knowledge page)',
     'ai.kbUsed': 'Used material: {names}',
+    'lib.title': 'Article library',
+    'lib.sub': 'Every AI-generated article and manually saved draft lands here automatically - edit and pick accounts to publish anytime.',
+    'lib.empty': 'Library is empty. Write a post in Composer or use "✦ Generate with AI".',
+    'lib.col.title': 'Title',
+    'lib.col.tags': 'Tags',
+    'lib.col.chars': 'Chars',
+    'lib.col.source': 'Source',
+    'lib.col.time': 'Updated',
+    'lib.col.ops': 'Actions',
+    'lib.edit': 'Edit / Publish',
+    'lib.del': 'Delete',
+    'lib.delConfirm': 'Delete this article? (Already published content is not affected)',
+    'lib.deleted': 'Deleted',
+    'lib.src.ai': 'AI',
+    'lib.src.manual': 'Manual',
+    'lib.untitled': '(untitled)',
     'kb.title': 'Knowledge base',
     'kb.sub': 'Import product docs, past articles, FAQs. AI automatically picks relevant material when writing.',
     'kb.import': '+ Import files',
@@ -335,6 +369,7 @@ const S = {
   aiGen: { loading: false },
   kb: [],
   kbBusy: false,
+  posts: [],
   filter: 'all',
   targets: new Set(),
   composer: { id: null, title: '', body: '', format: 'markdown', tags: '', coverImage: '', canonicalUrl: '', draft: false },
@@ -382,13 +417,14 @@ function statusPill(status) {
 
 /* ------------------------------- data load ------------------------------- */
 async function boot() {
-  const [platforms, accounts, system, settings, jobs, kb] = await Promise.all([
+  const [platforms, accounts, system, settings, jobs, kb, posts] = await Promise.all([
     api('/api/platforms'),
     api('/api/accounts'),
     api('/api/system'),
     api('/api/settings'),
     api('/api/jobs'),
     api('/api/kb'),
+    api('/api/posts'),
   ]);
   S.platforms = platforms;
   S.accounts = accounts;
@@ -396,13 +432,14 @@ async function boot() {
   S.settings = settings || {};
   S.jobs = jobs;
   S.kb = kb || [];
+  S.posts = posts || [];
   S.lang = (settings && settings.lang) || 'zh';
   render();
   setInterval(pollJobs, 3000);
 }
 
 async function refresh() {
-  [S.accounts, S.jobs, S.settings, S.kb] = await Promise.all([api('/api/accounts'), api('/api/jobs'), api('/api/settings'), api('/api/kb')]);
+  [S.accounts, S.jobs, S.settings, S.kb, S.posts] = await Promise.all([api('/api/accounts'), api('/api/jobs'), api('/api/settings'), api('/api/kb'), api('/api/posts')]);
   render();
 }
 
@@ -422,6 +459,7 @@ function render() {
     ['dash', '◈', t('nav.dash')],
     ['accounts', '◉', t('nav.accounts')],
     ['composer', '✎', t('nav.composer')],
+    ['library', '▦', t('nav.library')],
     ['kb', '▤', t('nav.kb')],
     ['jobs', '⇅', t('nav.jobs')],
     ['settings', '⚙', t('nav.settings')],
@@ -448,6 +486,7 @@ function render() {
 function view() {
   if (S.view === 'accounts') return viewAccounts();
   if (S.view === 'composer') return viewComposer();
+  if (S.view === 'library') return viewLibrary();
   if (S.view === 'kb') return viewKb();
   if (S.view === 'jobs') return viewJobs();
   if (S.view === 'settings') return viewSettings();
@@ -536,7 +575,7 @@ function viewComposer() {
   return `
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div><h1>${esc(t('comp.title'))}</h1><p class="sub">${esc(t('comp.sub'))}</p></div>
-      <button class="btn" data-act="ai-open">${esc(t('ai.open'))}</button>
+      <div class="row"><button class="btn ghost" data-act="nav" data-view="library">${esc(t('nav.library'))} →</button><button class="btn" data-act="ai-open">${esc(t('ai.open'))}</button></div>
     </div>
     <div class="composer">
       <div class="card">
@@ -579,6 +618,24 @@ function viewComposer() {
 }
 
 const fmtSize = (n) => (n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B');
+const postPreview = (body) => String(body || '').replace(/[#>*`_\-\[\]()!]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+
+function viewLibrary() {
+  return `
+    <h1>${esc(t('lib.title'))}</h1><p class="sub">${esc(t('lib.sub'))}</p>
+    <div class="card">
+      ${S.posts.length ? `<table>
+        <thead><tr><th>${esc(t('lib.col.title'))}</th><th>${esc(t('lib.col.tags'))}</th><th>${esc(t('lib.col.chars'))}</th><th>${esc(t('lib.col.source'))}</th><th>${esc(t('lib.col.time'))}</th><th>${esc(t('lib.col.ops'))}</th></tr></thead>
+        <tbody>${S.posts.map((p) => `<tr>
+          <td><b>${esc(p.title || t('lib.untitled'))}</b><div class="mono" style="opacity:.6">${esc(postPreview(p.body))}${(p.body || '').length > 90 ? '…' : ''}</div></td>
+          <td class="mono">${esc((p.tags || []).join(', ')) || '-'}</td>
+          <td class="mono">${String((p.body || '').length)}</td>
+          <td><span class="pill ${p.source === 'ai' ? 'run' : 'unk'}">${esc(p.source === 'ai' ? t('lib.src.ai') : t('lib.src.manual'))}</span></td>
+          <td class="mono">${esc((p.updatedAt || p.createdAt || '').replace('T', ' ').slice(0, 16))}</td>
+          <td><div class="row" style="gap:8px"><button class="btn sm" data-act="lib-open" data-id="${esc(p.id)}">${esc(t('lib.edit'))}</button><button class="btn sm ghost" data-act="lib-del" data-id="${esc(p.id)}">${esc(t('lib.del'))}</button></div></td>
+        </tr>`).join('')}</tbody></table>` : `<div class="empty">${esc(t('lib.empty'))}</div>`}
+    </div>`;
+}
 
 function viewKb() {
   return `
@@ -887,6 +944,27 @@ document.addEventListener('click', async (e) => {
       await api('/api/kb/' + el.dataset.id, { method: 'DELETE' });
       await refresh();
       toast(t('kb.deleted'));
+    } else if (act === 'lib-open') {
+      const p = S.posts.find((x) => x.id === el.dataset.id);
+      if (!p) return;
+      S.composer = {
+        id: p.id,
+        title: p.title || '',
+        body: p.body || '',
+        format: p.format || 'markdown',
+        tags: (p.tags || []).join(', '),
+        coverImage: p.coverImage || '',
+        canonicalUrl: p.canonicalUrl || '',
+        draft: p.draft !== false,
+      };
+      S.view = 'composer';
+      render();
+    } else if (act === 'lib-del') {
+      if (!confirm(t('lib.delConfirm'))) return;
+      await api('/api/posts/' + el.dataset.id, { method: 'DELETE' });
+      if (S.composer.id === el.dataset.id) S.composer.id = null;
+      await refresh();
+      toast(t('lib.deleted'));
     } else if (act === 'job-toggle') {
       const id = el.dataset.id;
       if (S.expanded.has(id)) S.expanded.delete(id);
@@ -1008,12 +1086,28 @@ document.addEventListener('submit', async (e) => {
         const out = await api('/api/ai/generate', { method: 'POST', body: JSON.stringify(payload) });
         S.composer.title = out.title || '';
         S.composer.body = out.body || '';
-        if (out.tags && out.tags.length) S.composer.tags = out.tags.join(', ');
+        S.composer.tags = (out.tags || []).join(', ');
         S.composer.format = 'markdown';
+        // 自动导入文章库：每次 AI 写作都生成一条新文章记录
+        const saved = await api('/api/posts', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: S.composer.title,
+            body: S.composer.body,
+            format: 'markdown',
+            tags: out.tags || [],
+            coverImage: S.composer.coverImage || '',
+            canonicalUrl: S.composer.canonicalUrl || '',
+            draft: true,
+            source: 'ai',
+          }),
+        });
+        S.composer.id = saved.id;
+        S.composer.draft = true;
         S.aiGen = { loading: false };
         S.modal = null;
         S.view = 'composer';
-        render();
+        await refresh();
         const used = out.usedKb && out.usedKb.length ? ' · ' + t('ai.kbUsed').replace('{names}', out.usedKb.map((x) => x.name).join('、')) : '';
         toast(t('ai.done') + used);
       } catch (err) {

@@ -118,7 +118,7 @@ crosspost-studio/
 
 ## 6. AI 文章生成
 
-创作页右上角「✦ AI 生成文章」：填主题、写作风格、关键词、目标字数、语言、补充要求 → 生成后自动填回标题 / 正文（Markdown）/ 标签。
+创作页右上角「✦ AI 生成文章」：填主题、写作风格、关键词、目标字数、语言、补充要求 → 生成后自动填回标题 / 正文（Markdown）/ 标签，并自动存入「文章库」。
 
 - 接口：`POST /api/ai/generate`，服务端调用任意兼容 OpenAI Chat Completions 的接口（`server/adapters/ai.js`，只用 Node 内置 `fetch`，无额外依赖）
 - 配置：设置页「AI 文章生成」填 Base URL / 模型 / API Key（`POST /api/settings/ai`）。例：DeepSeek `https://api.deepseek.com/v1` + `deepseek-chat`；OpenAI `https://api.openai.com/v1` + `gpt-4o-mini`
@@ -138,7 +138,17 @@ crosspost-studio/
 - AI 生成弹窗有「使用知识库素材」勾选项（默认勾选）；生成结果 toast 会显示实际引用的素材文件名（接口返回 `usedKb`）
 - 不支持 PDF / Excel（需要额外依赖），导入时会给出明确报错不落库
 
-## 8. 各平台凭据获取速查
+## 8. 文章库
+
+「文章库」页集中管理所有文章，供后续选择账号发布。
+
+- **自动入库**：每次「✦ AI 生成文章」成功后，自动新建一条文章记录（`source: 'ai'`，含标题、Markdown 正文、标签）存入 `db.json` 的 `posts`；多次生成会累积成多篇，互不覆盖。手动「保存草稿」同样入库
+- **编辑 / 发布**：点某篇文章的「编辑 / 发布」会载入创作页，勾选目标账号后点「立即发布」走原有发布队列；创作页右上角也有「文章库 →」入口
+- **删除**：`DELETE /api/posts/:id`（不影响已发布到平台的内容）
+- 列表展示标题、正文摘要、标签、字数、来源（AI 生成 / 手动）、更新时间
+- 接口：`GET /api/posts`、`POST /api/posts`（`source` 可选 `ai` / `manual`）、`DELETE /api/posts/:id`
+
+## 9. 各平台凭据获取速查
 
 | 平台 | 位置 |
 | --- | --- |
@@ -154,7 +164,7 @@ crosspost-studio/
 | Blogger | Google OAuth token（1 小时过期）+ Blog ID |
 | X / Medium / Substack / Tumblr / IG / TikTok / YouTube | 无需凭据，用登录态授权 |
 
-## 9. 扩展一个新平台
+## 10. 扩展一个新平台
 
 1. `server/platforms.js` 里加一个对象：
    - 有官方 API：`authType:'token'` + `fields` + `publish:{mode:'api'}`
@@ -162,7 +172,7 @@ crosspost-studio/
 2. 若走 API：在 `server/adapters/api.js` 加同名函数 `async ({secret, post, log}) => ({id, url})`。
 3. 重启服务即可，前端自动出现新平台卡片。
 
-## 10. 常见问题（FAQ）
+## 11. 常见问题（FAQ）
 
 | 现象 | 原因 / 解决 |
 | --- | --- |
@@ -174,6 +184,6 @@ crosspost-studio/
 | 命令行启动报 `EADDRINUSE 127.0.0.1:8787` | 桌面版已在运行占用了端口。直接使用已开的窗口，或先关掉再跑 `node server/index.js`，也可换端口 `$env:PORT=8790; node server/index.js` |
 | Google / YouTube 在内嵌窗登录被拒（"浏览器不安全"） | Google 限制内嵌 WebView 登录。这类平台改用「粘贴 Cookie」或网页模式的 Playwright 抓取 |
 
-## 11. 合规提醒
+## 12. 合规提醒
 
 优先用官方 API；Cookie 自动化请遵守各平台服务条款、控制频率、只发布自己有权发布的内容。原版的「AI 模型授权（抓国内大模型 cookie 免费用）」这类能力**没有**移植 —— 那属于绕过付费/授权体系，不在这个工具范围内。
