@@ -170,6 +170,22 @@ function listJobs() {
 function getJob(id) {
   return read().jobs.find((j) => j.id === id) || null;
 }
+function deleteJob(id) {
+  const d = read();
+  const before = d.jobs.length;
+  d.jobs = d.jobs.filter((j) => j.id !== id);
+  if (d.jobs.length === before) return false;
+  flush();
+  return true;
+}
+/** 删除所有已结束任务的日志，保留排队中/发布中的任务；返回删除条数 */
+function clearJobs() {
+  const d = read();
+  const before = d.jobs.length;
+  d.jobs = d.jobs.filter((j) => j.status === 'queued' || j.status === 'running');
+  flush();
+  return before - d.jobs.length;
+}
 
 function settings() {
   return read().settings;
@@ -196,6 +212,8 @@ module.exports = {
   saveJob,
   listJobs,
   getJob,
+  deleteJob,
+  clearJobs,
   settings,
   saveSettings,
 };

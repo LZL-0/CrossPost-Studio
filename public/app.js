@@ -78,6 +78,12 @@ const I18N = {
     'jobs.col.status': '状态',
     'jobs.col.time': '时间',
     'jobs.open': '打开',
+    'jobs.clear': '清空日志',
+    'jobs.clearConfirm': '删除所有已结束任务的日志？进行中的任务会保留。',
+    'jobs.del': '删除',
+    'jobs.delConfirm': '删除这条任务日志？',
+    'jobs.cleared': '已清空 {n} 条日志',
+    'jobs.deleted': '已删除',
     'st.queued': '排队中',
     'st.running': '发布中',
     'st.success': '成功',
@@ -172,6 +178,12 @@ const I18N = {
     'jobs.col.status': 'Status',
     'jobs.col.time': 'Time',
     'jobs.open': 'Open',
+    'jobs.clear': 'Clear logs',
+    'jobs.clearConfirm': 'Delete logs of all finished jobs? Running jobs are kept.',
+    'jobs.del': 'Delete',
+    'jobs.delConfirm': 'Delete this job log?',
+    'jobs.cleared': 'Cleared {n} log(s)',
+    'jobs.deleted': 'Deleted',
     'st.queued': 'Queued',
     'st.running': 'Running',
     'st.success': 'Success',
@@ -437,8 +449,12 @@ function viewComposer() {
 }
 
 function viewJobs() {
+  const finished = S.jobs.filter((j) => j.status !== 'queued' && j.status !== 'running').length;
   return `
-    <h1>${esc(t('jobs.title'))}</h1><p class="sub">${esc(t('jobs.sub'))}</p>
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1>${esc(t('jobs.title'))}</h1><p class="sub">${esc(t('jobs.sub'))}</p></div>
+      ${S.jobs.length ? `<button class="btn sm ghost" data-act="job-clear" ${finished ? '' : 'disabled'}>${esc(t('jobs.clear'))}</button>` : ''}
+    </div>
     <div class="card">
       ${S.jobs.length ? `<table>
         <thead><tr><th>${esc(t('jobs.col.target'))}</th><th>${esc(t('jobs.col.post'))}</th><th>${esc(t('jobs.col.status'))}</th><th>${esc(t('jobs.col.time'))}</th><th></th></tr></thead>
@@ -447,7 +463,7 @@ function viewJobs() {
           <td>${esc(j.postTitle || '(untitled)')}</td>
           <td>${statusPill(j.status)}${j.error ? `<div class="mono" style="color:#ff9b9b">${esc(j.error)}</div>` : ''}</td>
           <td class="mono">${esc((j.createdAt || '').replace('T', ' ').slice(0, 16))}</td>
-          <td>${j.resultUrl ? `<a href="${esc(j.resultUrl)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()">${esc(t('jobs.open'))}</a>` : ''}</td>
+          <td><div class="row" style="gap:10px;justify-content:flex-end">${j.resultUrl ? `<a href="${esc(j.resultUrl)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()">${esc(t('jobs.open'))}</a>` : ''}<button class="btn sm ghost" data-act="job-del" data-id="${esc(j.id)}" ${j.status === 'queued' || j.status === 'running' ? 'disabled' : ''}>${esc(t('jobs.del'))}</button></div></td>
         </tr>${S.expanded.has(j.id) ? `<tr><td colspan="5"><pre class="log">${esc((j.log || []).join('\n') || '-')}</pre></td></tr>` : ''}`).join('')}</tbody></table>` : `<div class="empty">${esc(t('jobs.empty'))}</div>`}
     </div>`;
 }
@@ -653,6 +669,20 @@ document.addEventListener('click', async (e) => {
       if (S.expanded.has(id)) S.expanded.delete(id);
       else S.expanded.add(id);
       render();
+    } else if (act === 'job-del') {
+      if (!confirm(t('jobs.delConfirm'))) return;
+      await api('/api/jobs/' + el.dataset.id, { method: 'DELETE' });
+      S.expanded.delete(el.dataset.id);
+      S.jobs = await api('/api/jobs');
+      render();
+      toast(t('jobs.deleted'));
+    } else if (act === 'job-clear') {
+      if (!confirm(t('jobs.clearConfirm'))) return;
+      const r = await api('/api/jobs', { method: 'DELETE' });
+      S.expanded.clear();
+      S.jobs = await api('/api/jobs');
+      render();
+      toast(t('jobs.cleared').replace('{n}', r.removed != null ? r.removed : 0));
     } else if (act === 'toggle-dry') {
       await api('/api/settings', { method: 'POST', body: JSON.stringify({ dryRun: el.checked }) });
       S.settings.dryRun = el.checked;

@@ -234,6 +234,18 @@ route('GET', /^\/api\/jobs\/([\w-]+)$/, (req, m) => {
   if (!j) throw Object.assign(new Error('not found'), { status: 404 });
   return j;
 });
+// 清空已结束任务的日志（排队中/发布中的保留）
+route('DELETE', /^\/api\/jobs$/, () => ({ ok: true, removed: store.clearJobs() }));
+// 删除单条任务日志
+route('DELETE', /^\/api\/jobs\/([\w-]+)$/, (req, m) => {
+  const j = store.getJob(m[1]);
+  if (!j) throw Object.assign(new Error('not found'), { status: 404 });
+  if (j.status === 'queued' || j.status === 'running') {
+    throw Object.assign(new Error('任务进行中，暂不能删除'), { status: 409 });
+  }
+  store.deleteJob(m[1]);
+  return { ok: true };
+});
 
 /* -------------------------------- settings -------------------------------- */
 route('GET', /^\/api\/settings$/, () => store.settings());
