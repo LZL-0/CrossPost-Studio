@@ -11,6 +11,7 @@ const store = require('./store');
 const platforms = require('./platforms');
 const queue = require('./queue');
 const browserAdapter = require('./adapters/browser');
+const aiAdapter = require('./adapters/ai');
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -250,6 +251,18 @@ route('DELETE', /^\/api\/jobs\/([\w-]+)$/, (req, m) => {
 /* -------------------------------- settings -------------------------------- */
 route('GET', /^\/api\/settings$/, () => store.settings());
 route('POST', /^\/api\/settings$/, async (req) => store.saveSettings(await readBody(req)));
+
+/* ----------------------------------- AI ----------------------------------- */
+// 保存 AI 接口配置（apiKey 留空表示不修改已保存的 key）
+route('POST', /^\/api\/settings\/ai$/, async (req) => {
+  const body = await readBody(req);
+  return store.saveAiConfig({ baseUrl: body.baseUrl, model: body.model, apiKey: body.apiKey });
+});
+// 根据主题生成文章（标题 + Markdown 正文 + 标签）
+route('POST', /^\/api\/ai\/generate$/, async (req) => {
+  const body = await readBody(req);
+  return aiAdapter.generate(store.getAiConfig(), body || {});
+});
 
 /* --------------------------------- static --------------------------------- */
 function serveStatic(req, res, pathname) {

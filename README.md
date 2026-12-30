@@ -89,7 +89,8 @@ crosspost-studio/
 │  ├─ queue.js            # 串行任务队列、失败重试、日志、账号状态回写
 │  └─ adapters/
 │     ├─ api.js           # 各平台官方 API 发布实现（含 Markdown→HTML）
-│     └─ browser.js       # Playwright：抓 Cookie / 驱动网页编辑器发布
+│     ├─ browser.js       # Playwright：抓 Cookie / 驱动网页编辑器发布
+│     └─ ai.js            # AI 文章生成（OpenAI 兼容接口）
 ├─ public/                # 前端（原生 JS，无构建步骤）：仪表盘/授权/创作/任务/设置
 ├─ electron/              # 桌面壳：拉起本地服务 + 原生授权窗口
 └─ data/                  # 运行时生成：db.json、.secret、sessions/（勿提交）
@@ -114,7 +115,18 @@ crosspost-studio/
 
 **浏览器自动发布的覆盖范围**：目前仅 **X (Twitter)** 在 `platforms.js` 里配置了 `publish.selectors`（正文 `[data-testid="tweetTextarea_0"]`、发送按钮 `[data-testid="tweetButton"]`）。其余浏览器模式平台（Instagram / TikTok / YouTube / Tumblr / Medium / Substack）尚未配置选择器，触发时会明确报「该平台尚未配置发布选择器」，不会假装成功。
 
-## 6. 各平台凭据获取速查
+## 6. AI 文章生成
+
+创作页右上角「✦ AI 生成文章」：填主题、写作风格、关键词、目标字数、语言、补充要求 → 生成后自动填回标题 / 正文（Markdown）/ 标签。
+
+- 接口：`POST /api/ai/generate`，服务端调用任意兼容 OpenAI Chat Completions 的接口（`server/adapters/ai.js`，只用 Node 内置 `fetch`，无额外依赖）
+- 配置：设置页「AI 文章生成」填 Base URL / 模型 / API Key（`POST /api/settings/ai`）。例：DeepSeek `https://api.deepseek.com/v1` + `deepseek-chat`；OpenAI `https://api.openai.com/v1` + `gpt-4o-mini`
+- 安全：API Key 用本机密钥 AES-256-GCM 加密存为 `settings.ai.apiKeyEnc`，`GET /api/settings` 只返回 `configured / baseUrl / model`，不返回 key；保存时 key 留空表示不修改旧值
+- 生成的正文固定为 Markdown；编辑器已有内容时会先确认是否覆盖
+- 未配置时会跳转设置页并提示；上游报错或超时（120 秒）以 toast 显示状态码与信息
+- 若使用 OpenAI 等海外接口，Node 进程需能直连或走代理（可开 Clash TUN 模式，或在 Base URL 填可直连的中转地址；DeepSeek 国内可直连）
+
+## 7. 各平台凭据获取速查
 
 | 平台 | 位置 |
 | --- | --- |
@@ -130,7 +142,7 @@ crosspost-studio/
 | Blogger | Google OAuth token（1 小时过期）+ Blog ID |
 | X / Medium / Substack / Tumblr / IG / TikTok / YouTube | 无需凭据，用登录态授权 |
 
-## 7. 扩展一个新平台
+## 8. 扩展一个新平台
 
 1. `server/platforms.js` 里加一个对象：
    - 有官方 API：`authType:'token'` + `fields` + `publish:{mode:'api'}`
@@ -138,7 +150,7 @@ crosspost-studio/
 2. 若走 API：在 `server/adapters/api.js` 加同名函数 `async ({secret, post, log}) => ({id, url})`。
 3. 重启服务即可，前端自动出现新平台卡片。
 
-## 8. 常见问题（FAQ）
+## 9. 常见问题（FAQ）
 
 | 现象 | 原因 / 解决 |
 | --- | --- |
@@ -150,6 +162,6 @@ crosspost-studio/
 | 命令行启动报 `EADDRINUSE 127.0.0.1:8787` | 桌面版已在运行占用了端口。直接使用已开的窗口，或先关掉再跑 `node server/index.js`，也可换端口 `$env:PORT=8790; node server/index.js` |
 | Google / YouTube 在内嵌窗登录被拒（"浏览器不安全"） | Google 限制内嵌 WebView 登录。这类平台改用「粘贴 Cookie」或网页模式的 Playwright 抓取 |
 
-## 9. 合规提醒
+## 10. 合规提醒
 
 优先用官方 API；Cookie 自动化请遵守各平台服务条款、控制频率、只发布自己有权发布的内容。原版的「AI 模型授权（抓国内大模型 cookie 免费用）」这类能力**没有**移植 —— 那属于绕过付费/授权体系，不在这个工具范围内。

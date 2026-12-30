@@ -188,12 +188,37 @@ function clearJobs() {
 }
 
 function settings() {
-  return read().settings;
+  const s = read().settings || {};
+  const { ai, ...rest } = s;
+  const a = ai || {};
+  return Object.assign({}, rest, {
+    ai: { configured: !!(a.apiKeyEnc && a.baseUrl && a.model), baseUrl: a.baseUrl || '', model: a.model || '' },
+  });
 }
 function saveSettings(patch) {
-  Object.assign(read().settings, patch || {});
+  const p = Object.assign({}, patch || {});
+  delete p.ai; // AI 配置走 saveAiConfig，避免覆盖密文或泄露 key
+  Object.assign(read().settings, p);
   flush();
-  return read().settings;
+  return settings();
+}
+/* ---------------- AI 生成配置（API Key 加密存储） ---------------- */
+function getAiConfig() {
+  const a = read().settings.ai || {};
+  return { baseUrl: a.baseUrl || '', model: a.model || '', apiKey: a.apiKeyEnc ? open(a.apiKeyEnc) : '' };
+}
+function saveAiConfig({ baseUrl, model, apiKey }) {
+  const d = read();
+  const cur = d.settings.ai || {};
+  const next = {
+    baseUrl: String(baseUrl || '').trim().replace(/\/+$/, ''),
+    model: String(model || '').trim(),
+    apiKeyEnc: cur.apiKeyEnc || '',
+  };
+  if (apiKey) next.apiKeyEnc = seal(String(apiKey).trim());
+  d.settings.ai = next;
+  flush();
+  return settings().ai;
 }
 
 module.exports = {
@@ -216,4 +241,6 @@ module.exports = {
   clearJobs,
   settings,
   saveSettings,
+  getAiConfig,
+  saveAiConfig,
 };

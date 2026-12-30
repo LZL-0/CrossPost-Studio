@@ -70,6 +70,30 @@ const I18N = {
     'comp.needTarget': '请至少勾选一个发布目标',
     'comp.saved': '已保存',
     'comp.limit': '字符上限',
+    'ai.open': '✦ AI 生成文章',
+    'ai.title': 'AI 生成文章',
+    'ai.topic': '文章主题',
+    'ai.topicPh': '例如：如何为独立站挑选第一批海外流量渠道',
+    'ai.tone': '写作风格',
+    'ai.tone.professional': '专业严谨',
+    'ai.tone.casual': '轻松口语',
+    'ai.tone.marketing': '营销种草',
+    'ai.tone.educational': '科普教程',
+    'ai.tone.story': '故事叙事',
+    'ai.keywords': '关键词（逗号分隔，可选）',
+    'ai.length': '目标字数',
+    'ai.lang': '写作语言',
+    'ai.langZh': '中文',
+    'ai.langEn': 'English',
+    'ai.extra': '补充要求（可选）',
+    'ai.extraPh': '例如：结合我的跨境电商独立站项目，给出 3 个可执行步骤',
+    'ai.submit': '开始生成',
+    'ai.cancel': '取消',
+    'ai.generating': 'AI 正在写作，请稍候…',
+    'ai.done': '已生成并填入编辑器',
+    'ai.overwrite': '生成结果将覆盖当前标题和正文，继续？',
+    'ai.notConfigured': '还没有配置 AI 接口，请先到「设置」填写 Base URL、模型和 API Key。',
+    'ai.goSettings': '去设置',
     'jobs.title': '发布任务',
     'jobs.sub': '串行执行，失败自动重试一次；点击行查看日志。',
     'jobs.empty': '暂无任务。',
@@ -98,6 +122,18 @@ const I18N = {
     'set.yes': '可用',
     'set.no': '未安装',
     'set.tip': '合规提示：优先使用平台官方 API；Cookie 自动化请遵守各平台条款并控制频率。',
+    'set.ai': 'AI 文章生成',
+    'set.aiSub': '兼容 OpenAI Chat Completions 接口：可填 DeepSeek（https://api.deepseek.com/v1）、OpenAI、硅基流动等。API Key 加密保存在本机。',
+    'set.aiBase': 'Base URL',
+    'set.aiModel': '模型',
+    'set.aiKey': 'API Key',
+    'set.aiKeySaved': '已保存，留空则不修改',
+    'set.aiKeyPh': 'sk-...',
+    'set.aiSave': '保存 AI 设置',
+    'set.aiSaved': 'AI 设置已保存',
+    'set.aiStatus': '当前状态',
+    'set.aiReady': '已配置',
+    'set.aiUnset': '未配置',
     'common.cancel': '取消',
     'common.close': '关闭',
     'common.save': '保存',
@@ -170,6 +206,30 @@ const I18N = {
     'comp.needTarget': 'Pick at least one target',
     'comp.saved': 'Saved',
     'comp.limit': 'char limit',
+    'ai.open': '✦ Generate with AI',
+    'ai.title': 'AI article generator',
+    'ai.topic': 'Topic',
+    'ai.topicPh': 'e.g. How to pick the first overseas traffic channel for your store',
+    'ai.tone': 'Tone',
+    'ai.tone.professional': 'Professional',
+    'ai.tone.casual': 'Casual',
+    'ai.tone.marketing': 'Marketing',
+    'ai.tone.educational': 'Educational',
+    'ai.tone.story': 'Storytelling',
+    'ai.keywords': 'Keywords (comma separated, optional)',
+    'ai.length': 'Target length (chars)',
+    'ai.lang': 'Language',
+    'ai.langZh': '中文',
+    'ai.langEn': 'English',
+    'ai.extra': 'Extra instructions (optional)',
+    'ai.extraPh': 'e.g. Tie it to my cross-border Shopify store and give 3 actionable steps',
+    'ai.submit': 'Generate',
+    'ai.cancel': 'Cancel',
+    'ai.generating': 'Writing, please wait...',
+    'ai.done': 'Generated and filled into the editor',
+    'ai.overwrite': 'This will overwrite the current title and body. Continue?',
+    'ai.notConfigured': 'AI API not configured yet. Set Base URL, model and API key in Settings first.',
+    'ai.goSettings': 'Open settings',
     'jobs.title': 'Jobs',
     'jobs.sub': 'Sequential execution, one retry on failure. Click a row for logs.',
     'jobs.empty': 'No job yet.',
@@ -198,6 +258,18 @@ const I18N = {
     'set.yes': 'available',
     'set.no': 'not installed',
     'set.tip': 'Compliance: prefer official APIs; when using cookie automation respect each platform\'s terms and keep rates low.',
+    'set.ai': 'AI article generation',
+    'set.aiSub': 'Any OpenAI Chat Completions compatible endpoint: DeepSeek (https://api.deepseek.com/v1), OpenAI, SiliconFlow, etc. The API key is encrypted locally.',
+    'set.aiBase': 'Base URL',
+    'set.aiModel': 'Model',
+    'set.aiKey': 'API key',
+    'set.aiKeySaved': 'Saved - leave blank to keep',
+    'set.aiKeyPh': 'sk-...',
+    'set.aiSave': 'Save AI settings',
+    'set.aiSaved': 'AI settings saved',
+    'set.aiStatus': 'Status',
+    'set.aiReady': 'Configured',
+    'set.aiUnset': 'Not configured',
     'common.cancel': 'Cancel',
     'common.close': 'Close',
     'common.save': 'Save',
@@ -211,7 +283,8 @@ const S = {
   accounts: [],
   jobs: [],
   system: null,
-  settings: { dryRun: false },
+  settings: { dryRun: false, ai: { configured: false, baseUrl: '', model: '' } },
+  aiGen: { loading: false },
   filter: 'all',
   targets: new Set(),
   composer: { id: null, title: '', body: '', format: 'markdown', tags: '', coverImage: '', canonicalUrl: '', draft: false },
@@ -407,7 +480,10 @@ function viewAccounts() {
 function viewComposer() {
   const c = S.composer;
   return `
-    <h1>${esc(t('comp.title'))}</h1><p class="sub">${esc(t('comp.sub'))}</p>
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1>${esc(t('comp.title'))}</h1><p class="sub">${esc(t('comp.sub'))}</p></div>
+      <button class="btn" data-act="ai-open">${esc(t('ai.open'))}</button>
+    </div>
     <div class="composer">
       <div class="card">
         <label class="f"><span>${esc(t('comp.postTitle'))}</span><input id="f-title" type="text" value="${esc(c.title)}" placeholder="Post title"></label>
@@ -469,6 +545,7 @@ function viewJobs() {
 }
 
 function viewSettings() {
+  const ai = (S.settings && S.settings.ai) || { configured: false, baseUrl: '', model: '' };
   return `
     <h1>${esc(t('set.title'))}</h1><p class="sub">${esc(t('set.sub'))}</p>
     <div class="card" style="max-width:760px">
@@ -484,11 +561,46 @@ function viewSettings() {
       </div>
       <hr>
       <div class="mono" style="color:#ffce6b">${esc(t('set.tip'))}</div>
+    </div>
+    <div class="card" style="max-width:760px">
+      <b>${esc(t('set.ai'))}</b>
+      <p class="sub" style="margin:6px 0 14px">${esc(t('set.aiSub'))}</p>
+      <label class="f"><span>${esc(t('set.aiBase'))}</span><input id="ai-base" type="text" value="${esc(ai.baseUrl)}" placeholder="https://api.deepseek.com/v1"></label>
+      <div class="row" style="gap:14px;align-items:flex-start">
+        <label class="f" style="flex:1"><span>${esc(t('set.aiModel'))}</span><input id="ai-model" type="text" value="${esc(ai.model)}" placeholder="deepseek-chat"></label>
+        <label class="f" style="flex:2"><span>${esc(t('set.aiKey'))}</span><input id="ai-key" type="password" autocomplete="off" placeholder="${ai.configured ? esc(t('set.aiKeySaved')) : esc(t('set.aiKeyPh'))}"></label>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <span class="mono">${esc(t('set.aiStatus'))}: ${ai.configured ? '✓ ' + esc(t('set.aiReady')) : esc(t('set.aiUnset'))}</span>
+        <div class="spacer"></div>
+        <button class="btn primary" data-act="save-ai">${esc(t('set.aiSave'))}</button>
+      </div>
     </div>`;
 }
 
 /* --------------------------------- modal --------------------------------- */
+function aiModal() {
+  const g = S.aiGen || {};
+  return `<div class="mask" data-act="mask-close"><div class="modal" style="max-width:640px">
+    <div class="row" style="justify-content:space-between"><h3>${esc(t('ai.title'))}</h3><button type="button" class="btn sm ghost" data-act="close-modal">✕</button></div>
+    ${g.loading
+      ? `<p class="mono" style="color:#8dc2ff;padding:18px 0">${esc(t('ai.generating'))}</p>`
+      : `<form data-act="ai-form">
+          <label class="f"><span>${esc(t('ai.topic'))} *</span><input type="text" name="topic" required placeholder="${esc(t('ai.topicPh'))}"></label>
+          <div class="row" style="gap:14px;align-items:flex-start">
+            <label class="f" style="flex:1"><span>${esc(t('ai.tone'))}</span><select name="tone">${['professional', 'casual', 'marketing', 'educational', 'story'].map((k) => `<option value="${k}">${esc(t('ai.tone.' + k))}</option>`).join('')}</select></label>
+            <label class="f" style="width:130px"><span>${esc(t('ai.length'))}</span><select name="length"><option value="400">400</option><option value="800" selected>800</option><option value="1200">1200</option><option value="2000">2000</option></select></label>
+            <label class="f" style="width:120px"><span>${esc(t('ai.lang'))}</span><select name="language"><option value="zh" ${S.lang === 'zh' ? 'selected' : ''}>${esc(t('ai.langZh'))}</option><option value="en" ${S.lang === 'en' ? 'selected' : ''}>${esc(t('ai.langEn'))}</option></select></label>
+          </div>
+          <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" placeholder="SEO, Shopify, 跨境电商"></label>
+          <label class="f"><span>${esc(t('ai.extra'))}</span><input type="text" name="extra" placeholder="${esc(t('ai.extraPh'))}"></label>
+          <div class="row"><button type="button" class="btn ghost" data-act="close-modal">${esc(t('ai.cancel'))}</button><div class="spacer"></div><button class="btn primary" type="submit">${esc(t('ai.submit'))}</button></div>
+        </form>`}
+  </div></div>`;
+}
+
 function modal() {
+  if (S.modal.type === 'ai') return aiModal();
   const p = S.platforms.find((x) => x.id === S.modal.pid);
   if (!p) return '';
   if (S.modal.tab === undefined)
@@ -664,6 +776,26 @@ document.addEventListener('click', async (e) => {
       await doSavePost();
     } else if (act === 'publish') {
       await doPublish();
+    } else if (act === 'ai-open') {
+      const ai = S.settings && S.settings.ai;
+      if (!ai || !ai.configured) {
+        S.view = 'settings';
+        render();
+        toast(t('ai.notConfigured'), true);
+        return;
+      }
+      syncComposerFromDom();
+      S.aiGen = { loading: false };
+      S.modal = { type: 'ai' };
+      render();
+    } else if (act === 'save-ai') {
+      const val = (id) => ($('#' + id) && $('#' + id).value) || '';
+      S.settings.ai = await api('/api/settings/ai', {
+        method: 'POST',
+        body: JSON.stringify({ baseUrl: val('ai-base'), model: val('ai-model'), apiKey: val('ai-key') }),
+      });
+      render();
+      toast(t('set.aiSaved'));
     } else if (act === 'job-toggle') {
       const id = el.dataset.id;
       if (S.expanded.has(id)) S.expanded.delete(id);
@@ -739,6 +871,36 @@ document.addEventListener('submit', async (e) => {
       S.modal = null;
       render();
       toast(out.ok ? t('auth.saved') : `Saved but missing key cookie ${out.keyCookie || ''}`, !out.ok);
+    } else if (act === 'ai-form') {
+      const fd = new FormData(form);
+      syncComposerFromDom();
+      if ((S.composer.title || S.composer.body) && !confirm(t('ai.overwrite'))) return;
+      const payload = {
+        topic: fd.get('topic'),
+        tone: fd.get('tone'),
+        length: Number(fd.get('length')) || 800,
+        language: fd.get('language'),
+        keywords: fd.get('keywords'),
+        extra: fd.get('extra'),
+      };
+      S.aiGen = { loading: true };
+      render();
+      try {
+        const out = await api('/api/ai/generate', { method: 'POST', body: JSON.stringify(payload) });
+        S.composer.title = out.title || '';
+        S.composer.body = out.body || '';
+        if (out.tags && out.tags.length) S.composer.tags = out.tags.join(', ');
+        S.composer.format = 'markdown';
+        S.aiGen = { loading: false };
+        S.modal = null;
+        S.view = 'composer';
+        render();
+        toast(t('ai.done'));
+      } catch (err) {
+        S.aiGen = { loading: false };
+        render();
+        throw err;
+      }
     }
   } catch (err) {
     toast(err.message, true);
