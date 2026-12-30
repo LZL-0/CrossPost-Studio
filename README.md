@@ -35,6 +35,35 @@ npx playwright install chromium
 
 > 桌面模式不依赖 Playwright：Electron 自己开一个带独立分区的登录窗口，登录完成后用 `session.cookies` 抓取，逻辑见 `electron/main.js` 的 `auth:open`。
 
+### 1.1 一键启动（Windows 桌面快捷方式）
+
+本机已在桌面创建 **`CrossPost Studio.lnk`**，双击即可启动桌面版，无需再开终端敲命令。快捷方式等价于：
+
+| 项 | 值 |
+| --- | --- |
+| 目标 | `crosspost-studio\node_modules\electron\dist\electron.exe` |
+| 参数 | `.` |
+| 起始位置 | `crosspost-studio` |
+| 图标 | `electron.exe,0`（Electron 默认图标） |
+
+等价命令（新机器手动创建时参考）：
+
+```powershell
+$ws = New-Object -ComObject WScript.Shell
+$sc = $ws.CreateShortcut("$env:USERPROFILE\Desktop\CrossPost Studio.lnk")
+$sc.TargetPath   = "C:\Users\LZL\Desktop\CrossPost Studio\crosspost-studio\node_modules\electron\dist\electron.exe"
+$sc.Arguments    = "."
+$sc.WorkingDirectory = "C:\Users\LZL\Desktop\CrossPost Studio\crosspost-studio"
+$sc.IconLocation = "$($sc.TargetPath),0"
+$sc.Save()
+```
+
+使用注意：
+
+- **同一时间只开一个实例**：桌面版已占用 `127.0.0.1:8787`，再开第二个会报 `EADDRINUSE`。要换用命令行版前先关掉窗口。
+- **访问海外平台需先开代理**（如 Clash Verge，系统代理 `127.0.0.1:7897`），否则内嵌登录窗会白屏、自动发布也会卡在加载。
+- 快捷方式指向 `node_modules\electron\dist\electron.exe`，重装依赖删掉 `node_modules` 后快捷方式会失效，需要重建。
+
 ---
 
 ## 2. 两种授权方式（对应原软件的「授权」逻辑）
@@ -82,6 +111,8 @@ crosspost-studio/
 
 「设置 → 演练模式」开启后，浏览器型平台只把内容填进编辑器、不点最终发布，用来验证选择器。
 
+**浏览器自动发布的覆盖范围**：目前仅 **X (Twitter)** 在 `platforms.js` 里配置了 `publish.selectors`（正文 `[data-testid="tweetTextarea_0"]`、发送按钮 `[data-testid="tweetButton"]`）。其余浏览器模式平台（Instagram / TikTok / YouTube / Tumblr / Medium / Substack）尚未配置选择器，触发时会明确报「该平台尚未配置发布选择器」，不会假装成功。
+
 ## 6. 各平台凭据获取速查
 
 | 平台 | 位置 |
@@ -106,6 +137,18 @@ crosspost-studio/
 2. 若走 API：在 `server/adapters/api.js` 加同名函数 `async ({secret, post, log}) => ({id, url})`。
 3. 重启服务即可，前端自动出现新平台卡片。
 
-## 8. 合规提醒
+## 8. 常见问题（FAQ）
+
+| 现象 | 原因 / 解决 |
+| --- | --- |
+| 双击启动就报 `Electron failed to install correctly` | `node_modules\electron` 里缺少 `dist\` 和 `path.txt`，二进制未下载成功。用国内镜像补装：`$env:ELECTRON_MIRROR='https://npmmirror.com/mirrors/electron/'; node node_modules\electron\install.js` |
+| 点「打开登录窗口 · Desktop」没反应、或弹窗白屏 | 先确认代理已开启且能访问目标站（`curl.exe -s -o NUL -m 8 -x http://127.0.0.1:7897 -w "%{http_code}" https://x.com` 返回 200）。授权窗是 Electron 原生窗口，走系统代理 |
+| 授权弹窗里按钮/标签点了没反应 | 历史 bug：`.modal` 上写了 `onclick="event.stopPropagation()"` 把点击吞了，已在 `public/app.js` 移除 |
+| 发布报 `cookies[0].sameSite: expected one of (Strict\|Lax\|None)` | 历史 bug：Electron 的 `no_restriction`/`unspecified` 与 Playwright 不兼容，已在 `normalizeCookie` 中做映射 |
+| 发布报 `已在运行的浏览器会话中打开` / profile 被占用 | 上次失败的浏览器进程没关闭。结束残留进程（`Get-Process chrome -ErrorAction SilentlyContinue \| Stop-Process -Force`）后重试；新代码已用 `try/finally` 自动关闭 |
+| 命令行启动报 `EADDRINUSE 127.0.0.1:8787` | 桌面版已在运行占用了端口。直接使用已开的窗口，或先关掉再跑 `node server/index.js`，也可换端口 `$env:PORT=8790; node server/index.js` |
+| Google / YouTube 在内嵌窗登录被拒（"浏览器不安全"） | Google 限制内嵌 WebView 登录。这类平台改用「粘贴 Cookie」或网页模式的 Playwright 抓取 |
+
+## 9. 合规提醒
 
 优先用官方 API；Cookie 自动化请遵守各平台服务条款、控制频率、只发布自己有权发布的内容。原版的「AI 模型授权（抓国内大模型 cookie 免费用）」这类能力**没有**移植 —— 那属于绕过付费/授权体系，不在这个工具范围内。
