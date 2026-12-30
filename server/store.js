@@ -146,6 +146,21 @@ function listPosts() {
 function getPost(id) {
   return read().posts.find((p) => p.id === id) || null;
 }
+/** 记录某篇文章已成功发布到某账号（用于自动发布的去重判断） */
+function markPostPublished(postId, { accountId, platformId, url }) {
+  const p = getPost(postId);
+  if (!p) return null;
+  if (!Array.isArray(p.publishedTo)) p.publishedTo = [];
+  if (!p.publishedTo.some((x) => x.accountId === accountId)) {
+    p.publishedTo.push({ accountId, platformId: platformId || '', url: url || '', at: new Date().toISOString() });
+    flush();
+  }
+  return p;
+}
+function isPublishedTo(postId, accountId) {
+  const p = getPost(postId);
+  return !!(p && Array.isArray(p.publishedTo) && p.publishedTo.some((x) => x.accountId === accountId));
+}
 function deletePost(id) {
   const d = read();
   const i = d.posts.findIndex((p) => p.id === id);
@@ -236,6 +251,35 @@ function deleteKnowledge(id) {
   return d.knowledge.length !== before;
 }
 
+/* ---------------- AI 自动发布计划 ---------------- */
+function autoPlans() {
+  const d = read();
+  if (!Array.isArray(d.autos)) d.autos = [];
+  return d.autos;
+}
+function listAutos() {
+  return autoPlans();
+}
+function getAuto(id) {
+  return autoPlans().find((a) => a.id === id) || null;
+}
+function saveAuto(plan) {
+  const list = autoPlans();
+  const i = list.findIndex((a) => a.id === plan.id);
+  if (i >= 0) list[i] = plan;
+  else list.unshift(plan);
+  flush();
+  return plan;
+}
+function deleteAuto(id) {
+  const d = read();
+  const before = autoPlans().length;
+  d.autos = autoPlans().filter((a) => a.id !== id);
+  if (d.autos.length === before) return false;
+  flush();
+  return true;
+}
+
 function settings() {
   const s = read().settings || {};
   const { ai, ...rest } = s;
@@ -283,11 +327,17 @@ module.exports = {
   listPosts,
   getPost,
   deletePost,
+  markPostPublished,
+  isPublishedTo,
   saveJob,
   listJobs,
   getJob,
   deleteJob,
   clearJobs,
+  listAutos,
+  getAuto,
+  saveAuto,
+  deleteAuto,
   listKnowledge,
   getKnowledge,
   listKnowledgeFull,

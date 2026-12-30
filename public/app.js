@@ -11,6 +11,7 @@ const I18N = {
     'nav.kb': '知识库',
     'nav.jobs': '发布任务',
     'nav.settings': '设置',
+    'nav.auto': 'AI 自动发布',
     'dash.title': '仪表盘',
     'dash.sub': '一次创作，同步到海外各个内容平台。',
     'dash.accounts': '已授权账号',
@@ -120,6 +121,51 @@ const I18N = {
     'lib.src.ai': 'AI 生成',
     'lib.src.manual': '手动',
     'lib.untitled': '(无标题)',
+    'auto.title': 'AI 自动发布',
+    'auto.sub': '按计划让 AI 自动写文章并发布到所选平台：可定时、可定量、自动去重。',
+    'auto.new': '+ 新建自动发布',
+    'auto.empty': '还没有自动发布计划，点右上角「新建自动发布」创建第一个。',
+    'auto.needAi': '还没有配置 AI 接口，自动发布无法生成文章；请先到「设置」填写 Base URL、模型和 API Key。',
+    'auto.newTitle': '新建自动发布计划',
+    'auto.editTitle': '编辑自动发布计划',
+    'auto.name': '计划名称',
+    'auto.topics': '选题列表（每行一个）',
+    'auto.topicsHint': '每次运行按顺序轮换一个选题；同一批多篇会自动要求不同角度，避免重复。',
+    'auto.topicsPh': '例如：\n独立站如何挑选第一批海外流量渠道\nTikTok 短视频带货选品思路',
+    'auto.count': '每次生成并发布篇数',
+    'auto.sched': '执行时间',
+    'auto.schedType': '定时方式',
+    'auto.sched.daily': '每天 {time}',
+    'auto.sched.interval': '每 {h} 小时',
+    'auto.sched.once': '一次性 {time}',
+    'auto.time': '每天执行时间（HH:MM）',
+    'auto.intervalHours': '间隔小时（最少 0.25）',
+    'auto.runAt': '执行时间',
+    'auto.targets': '发布平台 / 账号',
+    'auto.targetsEmpty': '还没有已授权账号，请先到「账号授权」连接平台。',
+    'auto.dedupe': '去重发布：生成时不与文章库已有文章重复；已成功发布过该文章的账号不再重复发',
+    'auto.enabled': '保存后启用此计划',
+    'auto.save': '保存计划',
+    'auto.saved': '自动发布计划已保存',
+    'auto.deleted': '计划已删除',
+    'auto.delConfirm': '删除这个自动发布计划？（已生成的文章和已排队的任务不受影响）',
+    'auto.run': '立即运行',
+    'auto.started': '已开始运行，AI 正在生成文章…',
+    'auto.toggleOn': '启用',
+    'auto.toggleOff': '停用',
+    'auto.enabledOn': '已启用',
+    'auto.enabledOff': '已停用',
+    'auto.running': '运行中',
+    'auto.nextRun': '下次运行',
+    'auto.lastRun': '上次运行',
+    'auto.never': '尚未运行',
+    'auto.summary': '生成 {g} 篇 · 排队发布 {q} 个任务 · 跳过重复 {s} 个',
+    'auto.perRun': '每次 {n} 篇',
+    'auto.accountsN': '{n} 个账号',
+    'auto.progressWriting': '正在写作：第 {i} / {n} 篇…',
+    'auto.progressPublishing': '正在排入发布队列…',
+    'auto.dedupeOn': '去重开',
+    'auto.dedupeOff': '去重关',
     'kb.title': '知识库',
     'kb.sub': '导入产品资料、过往文章、FAQ 等文件，AI 写作时会自动挑选相关素材引用。',
     'kb.import': '＋ 导入文件',
@@ -192,6 +238,7 @@ const I18N = {
     'nav.kb': 'Knowledge',
     'nav.jobs': 'Jobs',
     'nav.settings': 'Settings',
+    'nav.auto': 'AI Auto-publish',
     'dash.title': 'Dashboard',
     'dash.sub': 'Write once, publish to every overseas channel.',
     'dash.accounts': 'Connected accounts',
@@ -301,6 +348,51 @@ const I18N = {
     'lib.src.ai': 'AI',
     'lib.src.manual': 'Manual',
     'lib.untitled': '(untitled)',
+    'auto.title': 'AI auto-publish',
+    'auto.sub': 'Let AI write articles on a schedule and publish them to selected platforms: timed, quantified and deduplicated.',
+    'auto.new': '+ New auto-publish',
+    'auto.empty': 'No auto-publish plan yet. Click "New auto-publish" to create one.',
+    'auto.needAi': 'AI API is not configured yet. Set Base URL, model and API key in Settings first.',
+    'auto.newTitle': 'New auto-publish plan',
+    'auto.editTitle': 'Edit auto-publish plan',
+    'auto.name': 'Plan name',
+    'auto.topics': 'Topics (one per line)',
+    'auto.topicsHint': 'Topics rotate one per run; multiple articles in a run get different angles to avoid repetition.',
+    'auto.topicsPh': 'e.g.\nHow to pick your first overseas traffic channel for a DTC store\nTikTok short-video product selection tips',
+    'auto.count': 'Articles per run',
+    'auto.sched': 'Schedule',
+    'auto.schedType': 'Schedule type',
+    'auto.sched.daily': 'Daily at {time}',
+    'auto.sched.interval': 'Every {h} hour(s)',
+    'auto.sched.once': 'Once at {time}',
+    'auto.time': 'Daily time (HH:MM)',
+    'auto.intervalHours': 'Interval in hours (min 0.25)',
+    'auto.runAt': 'Run at',
+    'auto.targets': 'Target platforms / accounts',
+    'auto.targetsEmpty': 'No authorized account yet. Connect a platform in Accounts first.',
+    'auto.dedupe': 'Deduplicate: never generate what is already in the library; never publish the same article to an account twice',
+    'auto.enabled': 'Enable this plan after saving',
+    'auto.save': 'Save plan',
+    'auto.saved': 'Auto-publish plan saved',
+    'auto.deleted': 'Plan deleted',
+    'auto.delConfirm': 'Delete this auto-publish plan? (Generated articles and queued jobs are kept)',
+    'auto.run': 'Run now',
+    'auto.started': 'Started - AI is writing articles...',
+    'auto.toggleOn': 'Enable',
+    'auto.toggleOff': 'Disable',
+    'auto.enabledOn': 'Enabled',
+    'auto.enabledOff': 'Disabled',
+    'auto.running': 'Running',
+    'auto.nextRun': 'Next run',
+    'auto.lastRun': 'Last run',
+    'auto.never': 'Never run yet',
+    'auto.summary': '{g} generated · {q} jobs queued · {s} duplicates skipped',
+    'auto.perRun': '{n} article(s) per run',
+    'auto.accountsN': '{n} account(s)',
+    'auto.progressWriting': 'Writing article {i} / {n}...',
+    'auto.progressPublishing': 'Queueing publish jobs...',
+    'auto.dedupeOn': 'Dedupe on',
+    'auto.dedupeOff': 'Dedupe off',
     'kb.title': 'Knowledge base',
     'kb.sub': 'Import product docs, past articles, FAQs. AI automatically picks relevant material when writing.',
     'kb.import': '+ Import files',
@@ -378,6 +470,7 @@ const S = {
   kb: [],
   kbBusy: false,
   posts: [],
+  autos: [],
   filter: 'all',
   targets: new Set(),
   composer: { id: null, title: '', body: '', format: 'markdown', tags: '', coverImage: '', canonicalUrl: '', draft: false },
@@ -425,7 +518,7 @@ function statusPill(status) {
 
 /* ------------------------------- data load ------------------------------- */
 async function boot() {
-  const [platforms, accounts, system, settings, jobs, kb, posts] = await Promise.all([
+  const [platforms, accounts, system, settings, jobs, kb, posts, autos] = await Promise.all([
     api('/api/platforms'),
     api('/api/accounts'),
     api('/api/system'),
@@ -433,6 +526,7 @@ async function boot() {
     api('/api/jobs'),
     api('/api/kb'),
     api('/api/posts'),
+    api('/api/autos').catch(() => []),
   ]);
   S.platforms = platforms;
   S.accounts = accounts;
@@ -441,14 +535,33 @@ async function boot() {
   S.jobs = jobs;
   S.kb = kb || [];
   S.posts = posts || [];
+  S.autos = autos || [];
   S.lang = (settings && settings.lang) || 'zh';
   render();
   setInterval(pollJobs, 3000);
+  setInterval(pollAuto, 4000);
 }
 
 async function refresh() {
-  [S.accounts, S.jobs, S.settings, S.kb, S.posts] = await Promise.all([api('/api/accounts'), api('/api/jobs'), api('/api/settings'), api('/api/kb'), api('/api/posts')]);
+  [S.accounts, S.jobs, S.settings, S.kb, S.posts, S.autos] = await Promise.all([
+    api('/api/accounts'),
+    api('/api/jobs'),
+    api('/api/settings'),
+    api('/api/kb'),
+    api('/api/posts'),
+    api('/api/autos').catch(() => S.autos || []),
+  ]);
   render();
+}
+
+async function pollAuto() {
+  if (S.view !== 'auto' && !S.autos.some((a) => a.running)) return;
+  const autos = await api('/api/autos').catch(() => null);
+  if (!autos) return;
+  const changed = JSON.stringify(autos) !== JSON.stringify(S.autos);
+  S.autos = autos;
+  // 弹窗打开时不重绘，避免打断填写；只在列表页刷新
+  if (changed && !S.modal && (S.view === 'auto' || S.view === 'jobs' || S.view === 'library')) render();
 }
 
 async function pollJobs() {
@@ -468,6 +581,7 @@ function render() {
     ['accounts', '◉', t('nav.accounts')],
     ['composer', '✎', t('nav.composer')],
     ['library', '▦', t('nav.library')],
+    ['auto', '↻', t('nav.auto')],
     ['kb', '▤', t('nav.kb')],
     ['jobs', '⇅', t('nav.jobs')],
     ['settings', '⚙', t('nav.settings')],
@@ -495,6 +609,7 @@ function view() {
   if (S.view === 'accounts') return viewAccounts();
   if (S.view === 'composer') return viewComposer();
   if (S.view === 'library') return viewLibrary();
+  if (S.view === 'auto') return viewAuto();
   if (S.view === 'kb') return viewKb();
   if (S.view === 'jobs') return viewJobs();
   if (S.view === 'settings') return viewSettings();
@@ -645,6 +760,136 @@ function viewLibrary() {
     </div>`;
 }
 
+const pad2 = (n) => String(n).padStart(2, '0');
+function fmtLocalTime(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function toDatetimeLocal(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso).slice(0, 16);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function autoScheduleText(p) {
+  const s = p.schedule || {};
+  if (s.type === 'interval') return t('auto.sched.interval').replace('{h}', s.intervalHours);
+  if (s.type === 'once') return t('auto.sched.once').replace('{time}', fmtLocalTime(s.runAt));
+  return t('auto.sched.daily').replace('{time}', s.time || '09:00');
+}
+function autoPill(p) {
+  if (p.running) return `<span class="pill run">${esc(t('auto.running'))}</span>`;
+  if (!p.enabled) return `<span class="pill q">${esc(t('auto.enabledOff'))}</span>`;
+  return `<span class="pill ok">${esc(t('auto.enabledOn'))}</span>`;
+}
+
+function viewAuto() {
+  const plans = S.autos || [];
+  const aiOk = S.settings && S.settings.ai && S.settings.ai.configured;
+  return `
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1>${esc(t('auto.title'))}</h1><p class="sub">${esc(t('auto.sub'))}</p></div>
+      <button class="btn primary" data-act="auto-new">${esc(t('auto.new'))}</button>
+    </div>
+    ${!aiOk ? `<div class="card" style="margin-bottom:14px;color:#ffce6b">${esc(t('auto.needAi'))}</div>` : ''}
+    ${plans.length
+      ? plans.map((p) => {
+          const s = p.schedule || {};
+          const accs = (p.accountIds || []).map((id) => S.accounts.find((a) => a.id === id)).filter(Boolean);
+          const topicLines = String(p.topics || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+          const sum = p.lastSummary;
+          const progress = p.running && p.progress
+            ? p.progress.phase === 'writing'
+              ? t('auto.progressWriting').replace('{i}', p.progress.current || 1).replace('{n}', p.progress.total || p.count)
+              : t('auto.progressPublishing')
+            : '';
+          return `<div class="card" style="margin-bottom:14px">
+            <div class="row" style="justify-content:space-between;align-items:flex-start">
+              <div>
+                <div class="row" style="gap:8px"><b style="font-size:15px">${esc(p.name)}</b>${autoPill(p)}
+                  <span class="pill q">${esc(autoScheduleText(p))}</span>
+                  <span class="pill q">${esc(t('auto.perRun').replace('{n}', p.count))}</span>
+                  <span class="pill ${p.dedupe !== false ? 'ok' : 'q'}">${esc(p.dedupe !== false ? t('auto.dedupeOn') : t('auto.dedupeOff'))}</span>
+                </div>
+                <div class="mono" style="margin-top:6px;opacity:.8">${esc(topicLines.slice(0, 2).join(' / '))}${topicLines.length > 2 ? ` 等 ${topicLines.length} 个选题` : ''}</div>
+                <div class="mono" style="margin-top:4px;opacity:.8">${esc(accs.map((a) => a.label).join('、') || '-')} · ${esc(t('auto.accountsN').replace('{n}', accs.length))}</div>
+                ${progress ? `<div class="mono" style="margin-top:6px;color:#8dc2ff">${esc(progress)}</div>` : ''}
+                ${p.lastRunAt ? `<div class="mono" style="margin-top:6px;opacity:.75">${esc(t('auto.lastRun'))}: ${esc(fmtLocalTime(p.lastRunAt))}${sum ? ' · ' + esc(t('auto.summary').replace('{g}', sum.generated || 0).replace('{q}', sum.jobsQueued || 0).replace('{s}', (sum.skippedDup || 0) + (sum.jobsSkipped || 0))) : ''}</div>` : `<div class="mono" style="margin-top:6px;opacity:.6">${esc(t('auto.lastRun'))}: ${esc(t('auto.never'))}</div>`}
+                ${p.lastError ? `<div class="mono" style="margin-top:4px;color:#ff9b9b">${esc(p.lastError)}</div>` : ''}
+              </div>
+              <div style="text-align:right;flex:none">
+                <div class="mono" style="opacity:.7">${esc(t('auto.nextRun'))}</div>
+                <div class="mono" style="margin:2px 0 10px">${p.enabled && p.nextRunAt ? esc(fmtLocalTime(p.nextRunAt)) : '-'}</div>
+                <div class="row" style="justify-content:flex-end;gap:8px">
+                  <button class="btn sm primary" data-act="auto-run" data-id="${esc(p.id)}" ${p.running ? 'disabled' : ''}>${esc(t('auto.run'))}</button>
+                  <button class="btn sm" data-act="auto-toggle" data-id="${esc(p.id)}" ${p.running ? 'disabled' : ''}>${esc(p.enabled ? t('auto.toggleOff') : t('auto.toggleOn'))}</button>
+                  <button class="btn sm" data-act="auto-edit" data-id="${esc(p.id)}" ${p.running ? 'disabled' : ''}>${esc(t('lib.edit'))}</button>
+                  <button class="btn sm ghost" data-act="auto-del" data-id="${esc(p.id)}" ${p.running ? 'disabled' : ''}>${esc(t('lib.del'))}</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        }).join('')
+      : `<div class="card"><div class="empty">${esc(t('auto.empty'))}</div></div>`}`;
+}
+
+function autoModal() {
+  const d = (S.modal && S.modal.draft) || {};
+  const s = d.schedule || { type: 'daily', time: '09:00', intervalHours: 6, runAt: '' };
+  const st = s.type || 'daily';
+  const tone = d.tone || 'professional';
+  const length = String(d.length || 800);
+  const lang = d.language || S.lang;
+  const selected = new Set(d.accountIds || []);
+  const disp = (k) => (st === k ? 'block' : 'none');
+  return `<div class="mask" data-act="mask-close"><div class="modal" style="max-width:720px">
+    <div class="row" style="justify-content:space-between"><h3>${esc(d.id ? t('auto.editTitle') : t('auto.newTitle'))}</h3><button type="button" class="btn sm ghost" data-act="close-modal">✕</button></div>
+    <form data-act="auto-form" data-id="${esc(d.id || '')}">
+      <label class="f"><span>${esc(t('auto.name'))}</span><input type="text" name="name" value="${esc(d.name || 'AI 自动发布')}" placeholder="AI 自动发布"></label>
+      <label class="f"><span>${esc(t('auto.topics'))} *</span><textarea name="topics" rows="3" required placeholder="${esc(t('auto.topicsPh'))}">${esc(d.topics || '')}</textarea><em>${esc(t('auto.topicsHint'))}</em></label>
+      <div class="row" style="gap:14px;align-items:flex-start">
+        <label class="f" style="flex:1"><span>${esc(t('ai.tone'))}</span><select name="tone">${['professional', 'casual', 'marketing', 'educational', 'story'].map((k) => `<option value="${k}" ${tone === k ? 'selected' : ''}>${esc(t('ai.tone.' + k))}</option>`).join('')}</select></label>
+        <label class="f" style="width:120px"><span>${esc(t('ai.length'))}</span><select name="length">${['400', '800', '1200', '2000'].map((k) => `<option value="${k}" ${length === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label class="f" style="width:140px"><span>${esc(t('auto.count'))}</span><input type="number" name="count" min="1" max="20" step="1" value="${esc(d.count || 1)}" required></label>
+        <label class="f" style="width:120px"><span>${esc(t('ai.lang'))}</span><select name="language"><option value="zh" ${lang === 'zh' ? 'selected' : ''}>${esc(t('ai.langZh'))}</option><option value="en" ${lang === 'en' ? 'selected' : ''}>${esc(t('ai.langEn'))}</option></select></label>
+      </div>
+      <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" value="${esc(d.keywords || '')}" placeholder="SEO, Shopify, 跨境电商"></label>
+      <label class="f"><span>${esc(t('ai.extra'))}</span><input type="text" name="extra" value="${esc(d.extra || '')}" placeholder="${esc(t('ai.extraPh'))}"></label>
+      <div class="row" style="gap:16px;margin-bottom:12px">
+        ${S.kb.length ? `<label class="chk"><input type="checkbox" name="useKb" ${d.useKb === false ? '' : 'checked'}> ${esc(t('ai.useKb'))}</label>` : ''}
+        <label class="chk"><input type="checkbox" name="dedupe" ${d.dedupe === false ? '' : 'checked'}> ${esc(t('auto.dedupe'))}</label>
+      </div>
+      <b>${esc(t('auto.sched'))}</b>
+      <div class="row" style="gap:14px;align-items:flex-start;margin-top:10px">
+        <label class="f" style="flex:1"><span>${esc(t('auto.schedType'))}</span>
+          <select name="schedType" data-act="auto-sched">
+            <option value="daily" ${st === 'daily' ? 'selected' : ''}>${esc(t('auto.sched.daily').replace('{time}', 'HH:MM'))}</option>
+            <option value="interval" ${st === 'interval' ? 'selected' : ''}>${esc(t('auto.sched.interval').replace('{h}', 'N'))}</option>
+            <option value="once" ${st === 'once' ? 'selected' : ''}>${esc(t('auto.sched.once').replace('{time}', '...'))}</option>
+          </select>
+        </label>
+        <label class="f" data-sched="daily" style="width:190px;display:${disp('daily')}"><span>${esc(t('auto.time'))}</span><input type="time" name="schedTime" value="${esc(s.time || '09:00')}"></label>
+        <label class="f" data-sched="interval" style="width:190px;display:${disp('interval')}"><span>${esc(t('auto.intervalHours'))}</span><input type="number" name="intervalHours" min="0.25" step="0.25" value="${esc(s.intervalHours || 6)}"></label>
+        <label class="f" data-sched="once" style="width:250px;display:${disp('once')}"><span>${esc(t('auto.runAt'))}</span><input type="datetime-local" name="runAt" value="${esc(toDatetimeLocal(s.runAt))}"></label>
+      </div>
+      <label class="chk" style="margin-bottom:14px"><input type="checkbox" name="enabled" ${d.enabled === false && d.id ? '' : 'checked'}> ${esc(t('auto.enabled'))}</label>
+      <b>${esc(t('auto.targets'))}</b>
+      <div class="targets" style="margin-top:10px;max-height:220px">
+        ${S.accounts.length
+          ? S.accounts.map((a) => {
+              const pl = S.platforms.find((x) => x.id === a.platformId) || { name: a.platformId };
+              const on = selected.has(a.id);
+              return `<label class="target ${on ? 'on' : ''}"><input type="checkbox" name="accounts" value="${esc(a.id)}" ${on ? 'checked' : ''}><div style="flex:1;min-width:0"><div class="nm">${esc(a.label)}</div><div class="pl">${esc(pl.name)} · ${esc(a.status)}</div></div>${statusPill(a.status)}</label>`;
+            }).join('')
+          : `<div class="empty">${esc(t('auto.targetsEmpty'))}</div>`}
+      </div>
+      <div class="row" style="margin-top:16px"><button type="button" class="btn ghost" data-act="close-modal">${esc(t('common.cancel'))}</button><div class="spacer"></div><button class="btn primary" type="submit">${esc(t('auto.save'))}</button></div>
+    </form>
+  </div></div>`;
+}
+
 function viewKb() {
   return `
     <div class="row" style="justify-content:space-between;align-items:flex-start">
@@ -758,6 +1003,7 @@ function aiModal() {
 
 function modal() {
   if (S.modal.type === 'ai') return aiModal();
+  if (S.modal.type === 'auto') return autoModal();
   const p = S.platforms.find((x) => x.id === S.modal.pid);
   if (!p) return '';
   if (S.modal.tab === undefined)
@@ -953,6 +1199,49 @@ document.addEventListener('click', async (e) => {
       });
       render();
       toast(t('set.aiSaved'));
+    } else if (act === 'auto-new') {
+      if (!(S.accounts || []).length) return toast(t('auto.targetsEmpty'), true);
+      S.modal = {
+        type: 'auto',
+        draft: {
+          name: t('auto.title'),
+          topics: '',
+          tone: 'professional',
+          length: 800,
+          count: 1,
+          language: S.lang,
+          keywords: '',
+          extra: '',
+          useKb: true,
+          dedupe: true,
+          enabled: true,
+          schedule: { type: 'daily', time: '09:00', intervalHours: 6, runAt: '' },
+          accountIds: [],
+        },
+      };
+      render();
+    } else if (act === 'auto-edit') {
+      const p = (S.autos || []).find((x) => x.id === el.dataset.id);
+      if (!p) return;
+      S.modal = { type: 'auto', draft: JSON.parse(JSON.stringify(p)) };
+      render();
+    } else if (act === 'auto-run') {
+      await api('/api/autos/' + el.dataset.id + '/run', { method: 'POST', body: '{}' });
+      S.autos = await api('/api/autos');
+      render();
+      toast(t('auto.started'));
+    } else if (act === 'auto-toggle') {
+      const p = (S.autos || []).find((x) => x.id === el.dataset.id);
+      if (!p) return;
+      await api('/api/autos', { method: 'POST', body: JSON.stringify({ id: p.id, enabled: !p.enabled }) });
+      S.autos = await api('/api/autos');
+      render();
+    } else if (act === 'auto-del') {
+      if (!confirm(t('auto.delConfirm'))) return;
+      await api('/api/autos/' + el.dataset.id, { method: 'DELETE' });
+      S.autos = await api('/api/autos');
+      render();
+      toast(t('auto.deleted'));
     } else if (act === 'kb-import') {
       const inp = $('#kb-file');
       if (inp) inp.click();
@@ -1026,6 +1315,14 @@ document.addEventListener('change', async (e) => {
     S.settings.dryRun = el.checked;
     await api('/api/settings', { method: 'POST', body: JSON.stringify({ dryRun: el.checked }) }).catch(() => {});
   }
+  if (el.dataset.act === 'auto-sched') {
+    const form = el.closest('form');
+    if (form) {
+      form.querySelectorAll('[data-sched]').forEach((node) => {
+        node.style.display = node.dataset.sched === el.value ? 'block' : 'none';
+      });
+    }
+  }
   if (el.dataset.act === 'kb-file') {
     const files = [...(el.files || [])];
     el.value = '';
@@ -1084,6 +1381,34 @@ document.addEventListener('submit', async (e) => {
       S.modal = null;
       render();
       toast(out.ok ? t('auth.saved') : `Saved but missing key cookie ${out.keyCookie || ''}`, !out.ok);
+    } else if (act === 'auto-form') {
+      const fd = new FormData(form);
+      const body = {
+        name: fd.get('name'),
+        topics: fd.get('topics'),
+        tone: fd.get('tone'),
+        length: Number(fd.get('length')) || 800,
+        count: parseInt(fd.get('count'), 10) || 1,
+        language: fd.get('language'),
+        keywords: fd.get('keywords'),
+        extra: fd.get('extra'),
+        useKb: fd.get('useKb') !== null,
+        dedupe: fd.get('dedupe') !== null,
+        enabled: fd.get('enabled') !== null,
+        schedule: {
+          type: fd.get('schedType'),
+          time: fd.get('schedTime') || '09:00',
+          intervalHours: Number(fd.get('intervalHours')) || 6,
+          runAt: fd.get('runAt') || '',
+        },
+        accountIds: fd.getAll('accounts'),
+      };
+      if (form.dataset.id) body.id = form.dataset.id;
+      if (body.schedule.type === 'once' && !body.schedule.runAt) throw new Error('请选择一次性执行时间');
+      await api('/api/autos', { method: 'POST', body: JSON.stringify(body) });
+      S.modal = null;
+      await refresh();
+      toast(t('auto.saved'));
     } else if (act === 'ai-form') {
       const fd = new FormData(form);
       syncComposerFromDom();

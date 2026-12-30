@@ -88,6 +88,7 @@ crosspost-studio/
 │  ├─ platforms.js        # 平台注册表：授权方式 / 登录检测 / 选择器 / 长度限制
 │  ├─ queue.js            # 串行任务队列、失败重试、日志、账号状态回写
 │  ├─ kb.js               # 知识库：文件文本提取与素材相关度检索
+│  ├─ autopilot.js        # AI 自动发布调度器：定时生成文章 + 自动排入发布队列 + 去重
 │  └─ adapters/
 │     ├─ api.js           # 各平台官方 API 发布实现（含 Markdown→HTML）
 │     ├─ browser.js       # Playwright：抓 Cookie / 驱动网页编辑器发布
@@ -153,7 +154,23 @@ crosspost-studio/
 - 列表展示标题、正文摘要、标签、字数、来源（AI 生成 / 手动）、更新时间
 - 接口：`GET /api/posts`、`POST /api/posts`（`source` 可选 `ai` / `manual`）、`DELETE /api/posts/:id`
 
-## 9. 各平台凭据获取速查
+## 9. AI 自动发布（定时 / 定量 / 选平台 / 去重）
+
+「AI 自动发布」页可创建自动计划：按时间自动让 AI 写文章、存入文章库并排入发布队列。
+
+- **定时**：支持「每天 HH:MM」「每隔 N 小时（最少 0.25 小时）」「一次性指定时间」三种方式；服务端每 15 秒检查一次到期计划（需保持 CrossPost Studio 运行）
+- **定量**：每次运行生成并发布 N 篇（1–20），同一批会要求 AI 换不同角度与标题
+- **选平台**：勾选任意已授权账号，生成的文章逐一排入这些账号的发布队列（与手动发布共用串行队列，失败重试与日志一致）
+- **选题轮换**：计划里每行一个选题，每次运行按顺序轮换使用；可开启「使用知识库素材」自动引用知识库
+- **去重**：
+  - 生成去重：新文章标题/正文与文章库已有文章比对，重复则让 AI 换角度重写（最多 3 次），仍重复就跳过并计入「跳过重复」
+  - 发布去重：真实发布成功后会在文章记录写入 `publishedTo`（账号 + 链接 + 时间）；同一篇文章不会再重复发布到已成功发布过的账号，已在队列中的也会跳过（演练模式不算已发布）
+- **运行记录**：每张计划卡片显示启用状态、下次运行时间、上次运行结果（生成篇数 / 排队任务数 / 跳过重复数）与失败原因；排队后的进度在「发布任务」页查看
+- **操作**：立即运行（不等到定时）、启用/停用、编辑、删除；运行中不可编辑或删除
+- 接口：`GET /api/autos`、`POST /api/autos`（新增/更新，带 `id` 即更新）、`POST /api/autos/:id/run`（立即运行）、`DELETE /api/autos/:id`
+- 代码：调度与生成/去重逻辑在 `server/autopilot.js`，计划持久化在 `db.json` 的 `autos` 数组
+
+## 10. 各平台凭据获取速查
 
 | 平台 | 位置 |
 | --- | --- |
@@ -169,7 +186,7 @@ crosspost-studio/
 | Blogger | Google OAuth token（1 小时过期）+ Blog ID |
 | X / Medium / Substack / Tumblr / IG / TikTok / YouTube | 无需凭据，用登录态授权 |
 
-## 10. 扩展一个新平台
+## 11. 扩展一个新平台
 
 1. `server/platforms.js` 里加一个对象：
    - 有官方 API：`authType:'token'` + `fields` + `publish:{mode:'api'}`
@@ -177,7 +194,7 @@ crosspost-studio/
 2. 若走 API：在 `server/adapters/api.js` 加同名函数 `async ({secret, post, log}) => ({id, url})`。
 3. 重启服务即可，前端自动出现新平台卡片。
 
-## 11. 常见问题（FAQ）
+## 12. 常见问题（FAQ）
 
 | 现象 | 原因 / 解决 |
 | --- | --- |
@@ -189,6 +206,6 @@ crosspost-studio/
 | 命令行启动报 `EADDRINUSE 127.0.0.1:8787` | 桌面版已在运行占用了端口。直接使用已开的窗口，或先关掉再跑 `node server/index.js`，也可换端口 `$env:PORT=8790; node server/index.js` |
 | Google / YouTube 在内嵌窗登录被拒（"浏览器不安全"） | Google 限制内嵌 WebView 登录。这类平台改用「粘贴 Cookie」或网页模式的 Playwright 抓取 |
 
-## 12. 合规提醒
+## 13. 合规提醒
 
 优先用官方 API；Cookie 自动化请遵守各平台服务条款、控制频率、只发布自己有权发布的内容。原版的「AI 模型授权（抓国内大模型 cookie 免费用）」这类能力**没有**移植 —— 那属于绕过付费/授权体系，不在这个工具范围内。

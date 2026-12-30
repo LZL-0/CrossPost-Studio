@@ -13,6 +13,7 @@ const queue = require('./queue');
 const browserAdapter = require('./adapters/browser');
 const aiAdapter = require('./adapters/ai');
 const kb = require('./kb');
+const autopilot = require('./autopilot');
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -309,6 +310,12 @@ route('POST', /^\/api\/ai\/generate$/, async (req) => {
   return Object.assign({}, out, { usedKb });
 });
 
+/* ------------------------------ AI 自动发布 ------------------------------ */
+route('GET', /^\/api\/autos$/, () => autopilot.list());
+route('POST', /^\/api\/autos$/, async (req) => autopilot.savePlan(await readBody(req)));
+route('POST', /^\/api\/autos\/([\w-]+)\/run$/, (req, m) => autopilot.runNow(m[1]));
+route('DELETE', /^\/api\/autos\/([\w-]+)$/, (req, m) => autopilot.deletePlan(m[1]));
+
 /* ------------------------------ knowledge base ------------------------------ */
 route('GET', /^\/api\/kb$/, () => store.listKnowledge());
 route('POST', /^\/api\/kb\/import$/, async (req, m, url) => {
@@ -390,6 +397,11 @@ server.listen(PORT, HOST, () => {
   const line = `CrossPost Studio v${VERSION}  →  http://${HOST}:${PORT}`;
   console.log(line);
   console.log(`数据目录: ${store.DATA_DIR}`);
+  try {
+    autopilot.start();
+  } catch (e) {
+    console.error('自动发布调度器启动失败:', e.message);
+  }
   console.log(`Playwright: ${browserAdapter.available() ? '已安装（可自动抓 Cookie）' : '未安装（用粘贴 Cookie 或桌面版）'}`);
   if (process.send) process.send({ type: 'ready', port: PORT, url: `http://${HOST}:${PORT}` });
 });

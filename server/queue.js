@@ -108,6 +108,10 @@ async function runJob(job) {
     job.status = 'success';
     job.resultUrl = (out && out.url) || '';
     job.finishedAt = new Date().toISOString();
+    if (!job.target) {
+      // 演练模式不算真正发布，只有真实成功才记入去重历史
+      store.markPostPublished(post.id, { accountId: acc.id, platformId: job.platformId, url: job.resultUrl });
+    }
     appendLog(job, `发布成功 ${job.resultUrl}`);
     store.patchAccount(acc.id, { status: 'authorized', lastError: null, lastCheckAt: new Date().toISOString() });
   } catch (e) {
