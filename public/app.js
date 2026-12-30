@@ -124,7 +124,7 @@ const I18N = {
     'kb.sub': '导入产品资料、过往文章、FAQ 等文件，AI 写作时会自动挑选相关素材引用。',
     'kb.import': '＋ 导入文件',
     'kb.importing': '正在解析导入…',
-    'kb.drop': '支持 .txt / .md / .csv / .json / .html / .docx / .pptx；单个文件 ≤ 3MB，单篇最多保留 2 万字；可一次选择多个文件。',
+    'kb.drop': '支持 .txt / .md / .csv / .json / .html / .docx / .pptx；单个文件 ≤ 200MB，单篇最多保留 2 万字；可一次选择多个文件。',
     'kb.empty': '知识库还是空的，点击「导入文件」添加素材。',
     'kb.col.name': '文件',
     'kb.col.type': '类型',
@@ -305,7 +305,7 @@ const I18N = {
     'kb.sub': 'Import product docs, past articles, FAQs. AI automatically picks relevant material when writing.',
     'kb.import': '+ Import files',
     'kb.importing': 'Parsing...',
-    'kb.drop': 'Supports .txt / .md / .csv / .json / .html / .docx / .pptx; max 3MB per file, up to 20k chars kept each; multi-select allowed.',
+    'kb.drop': 'Supports .txt / .md / .csv / .json / .html / .docx / .pptx; max 200MB per file, up to 20k chars kept each; multi-select allowed.',
     'kb.empty': 'Knowledge base is empty. Click "Import files" to add material.',
     'kb.col.name': 'File',
     'kb.col.type': 'Type',
@@ -1036,13 +1036,13 @@ document.addEventListener('change', async (e) => {
     const errs = [];
     for (const f of files) {
       try {
-        const dataUrl = await new Promise((res, rej) => {
-          const r = new FileReader();
-          r.onload = () => res(r.result);
-          r.onerror = () => rej(new Error('读取文件失败'));
-          r.readAsDataURL(f);
+        if (f.size > 200 * 1024 * 1024) throw new Error('文件超过 200MB 限制');
+        // 以原始二进制上传，避免大文件 base64 膨胀
+        await api('/api/kb/import?filename=' + encodeURIComponent(f.name), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: f,
         });
-        await api('/api/kb/import', { method: 'POST', body: JSON.stringify({ filename: f.name, base64: dataUrl }) });
         ok++;
       } catch (err) {
         errs.push(f.name + ': ' + err.message);

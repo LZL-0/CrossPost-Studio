@@ -37,14 +37,23 @@ function send(res, status, body, headers = {}) {
   res.end(payload);
 }
 
-function readBody(req) {
+const KB_MAX_BYTES = 200 * 1024 * 1024; // 知识库单文件上限 200MB
+
+function readBody(req, maxBytes = 8 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let raw = '';
+    let overflow = false;
     req.on('data', (c) => {
+      if (overflow) return;
+      if (raw.length + c.length > maxBytes) {
+        overflow = true;
+        raw = '';
+        return;
+      }
       raw += c;
-      if (raw.length > 8 * 1024 * 1024) reject(new Error('body too large'));
     });
     req.on('end', () => {
+      if (overflow) return reject(Object.assign(new Error('body too large'), { status: 413 }));
       if (!raw) return resolve({});
       try {
         resolve(JSON.parse(raw));
@@ -52,7 +61,31 @@ function readBody(req) {
         reject(new Error('invalid JSON body'));
       }
     });
-    req.on('error', reject);
+    req.on('error', (e) => reject(Object.assign(new Error(e.message), { status: 400 })));
+  });
+}
+
+// 读取原始二进制请求体（用于大文件上传，避免 base64 膨胀）
+function readRaw(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let overflow = false;
+    req.on('data', (c) => {
+      if (overflow) return; // 超限后继续排空数据，最后返回明确错误
+      total += c.length;
+      if (total > maxBytes) {
+        overflow = true;
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (overflow) return reject(Object.assign(new Error(`文件超过 ${Math.round(maxBytes / 1024 / 1024)}MB 限制`), { status: 413 }));
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (e) => reject(Object.assign(new Error(e.message), { status: 400 })));
   });
 }
 
@@ -278,15 +311,26 @@ route('POST', /^\/api\/ai\/generate$/, async (req) => {
 
 /* ------------------------------ knowledge base ------------------------------ */
 route('GET', /^\/api\/kb$/, () => store.listKnowledge());
-route('POST', /^\/api\/kb\/import$/, async (req) => {
-  const body = (await readBody(req)) || {};
-  const filename = String(body.filename || '').trim();
-  if (!filename) throw Object.assign(new Error('缺少文件名'), { status: 400 });
-  const b64 = String(body.base64 || '').replace(/^data:[^,]*,/, '');
-  if (!b64) throw Object.assign(new Error('缺少文件内容'), { status: 400 });
-  const buf = Buffer.from(b64, 'base64');
-  if (!buf.length) throw Object.assign(new Error('文件为空'), { status: 400 });
-  if (buf.length > 3 * 1024 * 1024) throw Object.assign(new Error('文件超过 3MB 限制'), { status: 413 });
+route('POST', /^\/api\/kb\/import$/, async (req, m, url) => {
+  let filename = '';
+  let buf;
+  const ct = String(req.headers['content-type'] || '').toLowerCase();
+  if (ct.includes('application/octet-stream')) {
+    // 原始二进制上传：POST /api/kb/import?filename=xxx，请求体为文件本身
+    filename = String(url.searchParams.get('filename') || '').trim();
+    if (!filename) throw Object.assign(new Error('缺少文件名'), { status: 400 });
+    buf = await readRaw(req, KB_MAX_BYTES);
+  } else {
+    // 兼容旧版 JSON（{ filename, base64 }）
+    const body = (await readBody(req, Math.ceil(KB_MAX_BYTES * 1.4))) || {};
+    filename = String(body.filename || '').trim();
+    if (!filename) throw Object.assign(new Error('缺少文件名'), { status: 400 });
+    const b64 = String(body.base64 || '').replace(/^data:[^,]*,/, '');
+    if (!b64) throw Object.assign(new Error('缺少文件内容'), { status: 400 });
+    buf = Buffer.from(b64, 'base64');
+    if (buf.length > KB_MAX_BYTES) throw Object.assign(new Error('文件超过 200MB 限制'), { status: 413 });
+  }
+  if (!buf || !buf.length) throw Object.assign(new Error('文件为空'), { status: 400 });
   const out = kb.extractFile(filename, buf);
   const item = store.addKnowledge({ name: filename, ext: out.ext, size: buf.length, text: out.text, truncated: out.truncated });
   return { ok: true, item: { id: item.id, name: item.name, ext: item.ext, size: item.size, chars: item.chars, truncated: item.truncated, createdAt: item.createdAt } };
