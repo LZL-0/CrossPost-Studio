@@ -92,6 +92,10 @@ const I18N = {
     'ai.submit': '开始生成',
     'ai.cancel': '取消',
     'ai.generating': 'AI 正在写作，请稍候…',
+    'ai.generatingN': 'AI 正在写作：第 {i} / {n} 篇…',
+    'ai.count': '生成篇数',
+    'ai.doneN': '已生成 {n} 篇并存入文章库',
+    'ai.donePartial': '成功 {ok} 篇，失败 {fail} 篇：{m}',
     'ai.done': '已生成并存入文章库',
     'ai.overwrite': '生成结果将覆盖当前标题和正文，继续？',
     'ai.notConfigured': '还没有配置 AI 接口，请先到「设置」填写 Base URL、模型和 API Key。',
@@ -269,6 +273,10 @@ const I18N = {
     'ai.submit': 'Generate',
     'ai.cancel': 'Cancel',
     'ai.generating': 'Writing, please wait...',
+    'ai.generatingN': 'Writing article {i} / {n}...',
+    'ai.count': 'Articles to generate',
+    'ai.doneN': 'Generated {n} article(s) and saved to library',
+    'ai.donePartial': '{ok} succeeded, {fail} failed: {m}',
     'ai.done': 'Generated and saved to library',
     'ai.overwrite': 'This will overwrite the current title and body. Continue?',
     'ai.notConfigured': 'AI API not configured yet. Set Base URL, model and API key in Settings first.',
@@ -718,21 +726,30 @@ function viewSettings() {
 /* --------------------------------- modal --------------------------------- */
 function aiModal() {
   const g = S.aiGen || {};
+  const last = g.last || {};
+  const tone = last.tone || 'professional';
+  const length = String(last.length || 800);
+  const lang = last.language || S.lang;
+  const count = String(last.count || '1');
+  const loadingText = g.total > 1
+    ? t('ai.generatingN').replace('{i}', g.progress || 1).replace('{n}', g.total)
+    : t('ai.generating');
   return `<div class="mask" data-act="mask-close"><div class="modal" style="max-width:640px">
     <div class="row" style="justify-content:space-between"><h3>${esc(t('ai.title'))}</h3><button type="button" class="btn sm ghost" data-act="close-modal">✕</button></div>
     ${g.loading
-      ? `<p class="mono" style="color:#8dc2ff;padding:18px 0">${esc(t('ai.generating'))}</p>`
+      ? `<p class="mono" style="color:#8dc2ff;padding:18px 0">${esc(loadingText)}</p>`
       : `<form data-act="ai-form">
-          <label class="f"><span>${esc(t('ai.topic'))} *</span><input type="text" name="topic" required placeholder="${esc(t('ai.topicPh'))}"></label>
+          <label class="f"><span>${esc(t('ai.topic'))} *</span><input type="text" name="topic" required value="${esc(last.topic || '')}" placeholder="${esc(t('ai.topicPh'))}"></label>
           <div class="row" style="gap:14px;align-items:flex-start">
-            <label class="f" style="flex:1"><span>${esc(t('ai.tone'))}</span><select name="tone">${['professional', 'casual', 'marketing', 'educational', 'story'].map((k) => `<option value="${k}">${esc(t('ai.tone.' + k))}</option>`).join('')}</select></label>
-            <label class="f" style="width:130px"><span>${esc(t('ai.length'))}</span><select name="length"><option value="400">400</option><option value="800" selected>800</option><option value="1200">1200</option><option value="2000">2000</option></select></label>
-            <label class="f" style="width:120px"><span>${esc(t('ai.lang'))}</span><select name="language"><option value="zh" ${S.lang === 'zh' ? 'selected' : ''}>${esc(t('ai.langZh'))}</option><option value="en" ${S.lang === 'en' ? 'selected' : ''}>${esc(t('ai.langEn'))}</option></select></label>
+            <label class="f" style="flex:1"><span>${esc(t('ai.tone'))}</span><select name="tone">${['professional', 'casual', 'marketing', 'educational', 'story'].map((k) => `<option value="${k}" ${tone === k ? 'selected' : ''}>${esc(t('ai.tone.' + k))}</option>`).join('')}</select></label>
+            <label class="f" style="width:130px"><span>${esc(t('ai.length'))}</span><select name="length">${['400', '800', '1200', '2000'].map((k) => `<option value="${k}" ${length === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+            <label class="f" style="width:120px"><span>${esc(t('ai.count'))}</span><select name="count">${['1', '2', '3', '5', '10'].map((k) => `<option value="${k}" ${count === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+            <label class="f" style="width:120px"><span>${esc(t('ai.lang'))}</span><select name="language"><option value="zh" ${lang === 'zh' ? 'selected' : ''}>${esc(t('ai.langZh'))}</option><option value="en" ${lang === 'en' ? 'selected' : ''}>${esc(t('ai.langEn'))}</option></select></label>
           </div>
-          <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" placeholder="SEO, Shopify, 跨境电商"></label>
-          <label class="f"><span>${esc(t('ai.extra'))}</span><input type="text" name="extra" placeholder="${esc(t('ai.extraPh'))}"></label>
+          <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" value="${esc(last.keywords || '')}" placeholder="SEO, Shopify, 跨境电商"></label>
+          <label class="f"><span>${esc(t('ai.extra'))}</span><input type="text" name="extra" value="${esc(last.extra || '')}" placeholder="${esc(t('ai.extraPh'))}"></label>
           ${S.kb.length
-            ? `<label class="chk" style="margin-bottom:12px"><input type="checkbox" name="useKb" checked> ${esc(t('ai.useKb'))} <span class="mono" style="opacity:.65">· ${esc(t('ai.kbCount').replace('{n}', S.kb.length))}</span></label>`
+            ? `<label class="chk" style="margin-bottom:12px"><input type="checkbox" name="useKb" ${last.useKb === false ? '' : 'checked'}> ${esc(t('ai.useKb'))} <span class="mono" style="opacity:.65">· ${esc(t('ai.kbCount').replace('{n}', S.kb.length))}</span></label>`
             : `<p class="mono" style="opacity:.6;margin:0 0 12px">${esc(t('ai.kbEmpty'))}</p>`}
           <div class="row"><button type="button" class="btn ghost" data-act="close-modal">${esc(t('ai.cancel'))}</button><div class="spacer"></div><button class="btn primary" type="submit">${esc(t('ai.submit'))}</button></div>
         </form>`}
@@ -925,7 +942,7 @@ document.addEventListener('click', async (e) => {
         return;
       }
       syncComposerFromDom();
-      S.aiGen = { loading: false };
+      S.aiGen = Object.assign({}, S.aiGen, { loading: false });
       S.modal = { type: 'ai' };
       render();
     } else if (act === 'save-ai') {
@@ -1070,8 +1087,9 @@ document.addEventListener('submit', async (e) => {
     } else if (act === 'ai-form') {
       const fd = new FormData(form);
       syncComposerFromDom();
+      const count = Math.max(1, Math.min(10, parseInt(fd.get('count'), 10) || 1));
       if ((S.composer.title || S.composer.body) && !confirm(t('ai.overwrite'))) return;
-      const payload = {
+      const base = {
         topic: fd.get('topic'),
         tone: fd.get('tone'),
         length: Number(fd.get('length')) || 800,
@@ -1080,40 +1098,68 @@ document.addEventListener('submit', async (e) => {
         extra: fd.get('extra'),
         useKb: fd.get('useKb') !== null,
       };
-      S.aiGen = { loading: true };
+      const last = Object.assign({ count: String(count) }, base);
+      S.aiGen = { loading: true, progress: 1, total: count, last };
       render();
-      try {
-        const out = await api('/api/ai/generate', { method: 'POST', body: JSON.stringify(payload) });
-        S.composer.title = out.title || '';
-        S.composer.body = out.body || '';
-        S.composer.tags = (out.tags || []).join(', ');
-        S.composer.format = 'markdown';
-        // 自动导入文章库：每次 AI 写作都生成一条新文章记录
-        const saved = await api('/api/posts', {
-          method: 'POST',
-          body: JSON.stringify({
-            title: S.composer.title,
-            body: S.composer.body,
+      const titles = [];
+      const errors = [];
+      let ok = 0;
+      let lastUsed = [];
+      for (let i = 0; i < count; i++) {
+        if (i > 0) {
+          S.aiGen = { loading: true, progress: i + 1, total: count, last };
+          render();
+        }
+        const extraParts = [base.extra].filter(Boolean);
+        if (count > 1) extraParts.push(`这是同一主题下的第 ${i + 1} 篇，请选择与之前不同的切入角度、结构和标题，避免内容重复。`);
+        if (titles.length) extraParts.push(`不要与以下已有标题重复：${titles.join('；')}`);
+        try {
+          const out = await api('/api/ai/generate', {
+            method: 'POST',
+            body: JSON.stringify(Object.assign({}, base, { extra: extraParts.join(' ') })),
+          });
+          // 自动导入文章库：每生成一篇都新建一条文章记录
+          const saved = await api('/api/posts', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: out.title || '',
+              body: out.body || '',
+              format: 'markdown',
+              tags: out.tags || [],
+              coverImage: '',
+              canonicalUrl: '',
+              draft: true,
+              source: 'ai',
+            }),
+          });
+          titles.push(out.title || '');
+          lastUsed = out.usedKb || [];
+          ok++;
+          S.composer = {
+            id: saved.id,
+            title: out.title || '',
+            body: out.body || '',
             format: 'markdown',
-            tags: out.tags || [],
-            coverImage: S.composer.coverImage || '',
-            canonicalUrl: S.composer.canonicalUrl || '',
+            tags: (out.tags || []).join(', '),
+            coverImage: '',
+            canonicalUrl: '',
             draft: true,
-            source: 'ai',
-          }),
-        });
-        S.composer.id = saved.id;
-        S.composer.draft = true;
-        S.aiGen = { loading: false };
-        S.modal = null;
-        S.view = 'composer';
-        await refresh();
-        const used = out.usedKb && out.usedKb.length ? ' · ' + t('ai.kbUsed').replace('{names}', out.usedKb.map((x) => x.name).join('、')) : '';
-        toast(t('ai.done') + used);
-      } catch (err) {
-        S.aiGen = { loading: false };
+          };
+        } catch (err) {
+          errors.push(err.message);
+        }
+      }
+      S.aiGen = { loading: false, last };
+      S.modal = null;
+      S.view = 'composer';
+      await refresh();
+      if (ok) {
+        const used = lastUsed.length ? ' · ' + t('ai.kbUsed').replace('{names}', lastUsed.map((x) => x.name).join('、')) : '';
+        if (errors.length) toast(t('ai.donePartial').replace('{ok}', ok).replace('{fail}', errors.length).replace('{m}', errors[0]), true);
+        else toast((count > 1 ? t('ai.doneN').replace('{n}', ok) : t('ai.done')) + used);
+      } else {
         render();
-        throw err;
+        throw new Error(errors[0] || 'AI 生成失败');
       }
     }
   } catch (err) {
