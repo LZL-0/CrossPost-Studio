@@ -124,7 +124,7 @@ const I18N = {
     'kb.sub': '导入产品资料、过往文章、FAQ 等文件，AI 写作时会自动挑选相关素材引用。',
     'kb.import': '＋ 导入文件',
     'kb.importing': '正在解析导入…',
-    'kb.drop': '支持 .txt / .md / .csv / .json / .html / .docx；单个文件 ≤ 3MB，单篇最多保留 2 万字；可一次选择多个文件。',
+    'kb.drop': '支持 .txt / .md / .csv / .json / .html / .docx / .pptx；单个文件 ≤ 3MB，单篇最多保留 2 万字；可一次选择多个文件。',
     'kb.empty': '知识库还是空的，点击「导入文件」添加素材。',
     'kb.col.name': '文件',
     'kb.col.type': '类型',
@@ -305,7 +305,7 @@ const I18N = {
     'kb.sub': 'Import product docs, past articles, FAQs. AI automatically picks relevant material when writing.',
     'kb.import': '+ Import files',
     'kb.importing': 'Parsing...',
-    'kb.drop': 'Supports .txt / .md / .csv / .json / .html / .docx; max 3MB per file, up to 20k chars kept each; multi-select allowed.',
+    'kb.drop': 'Supports .txt / .md / .csv / .json / .html / .docx / .pptx; max 3MB per file, up to 20k chars kept each; multi-select allowed.',
     'kb.empty': 'Knowledge base is empty. Click "Import files" to add material.',
     'kb.col.name': 'File',
     'kb.col.type': 'Type',
@@ -650,7 +650,7 @@ function viewKb() {
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div><h1>${esc(t('kb.title'))}</h1><p class="sub">${esc(t('kb.sub'))}</p></div>
       <div class="row">
-        <input id="kb-file" type="file" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.docx" style="display:none" data-act="kb-file">
+        <input id="kb-file" type="file" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.docx,.pptx" style="display:none" data-act="kb-file">
         <button class="btn primary" data-act="kb-import" ${S.kbBusy ? 'disabled' : ''}>${esc(S.kbBusy ? t('kb.importing') : t('kb.import'))}</button>
       </div>
     </div>

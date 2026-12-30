@@ -134,12 +134,13 @@ crosspost-studio/
 
 「知识库」页可批量导入素材文件，生成文章时自动检索相关片段交给 AI 引用。
 
-- 支持格式：`.txt / .md / .markdown / .csv / .tsv / .json / .html / .htm / .docx`（docx 用内置 zlib 解析 ZIP，无需第三方库）；单个文件 ≤ 3MB，单篇最多保留 2 万字（超出截断并标记）
+- 支持格式：`.txt / .md / .markdown / .csv / .tsv / .json / .html / .htm / .docx / .pptx`（docx 与 pptx 均用内置 zlib 解析 ZIP，无需第三方库）；单个文件 ≤ 3MB，单篇最多保留 2 万字（超出截断并标记）
+- PPTX 解析：按页顺序读取 `ppt/slides/slideN.xml` 中所有 `<a:t>` 文字（含文本框、表格、SmartArt 文字），输出「【第 N 页】…」分段，并附带对应页的演讲者备注；旧版二进制 `.ppt` 不支持，需先另存为 `.pptx`
 - 接口：`GET /api/kb`、`POST /api/kb/import`（`{ filename, base64 }`）、`DELETE /api/kb/:id`
 - 存储：提取后的纯文本存于 `db.json` 的 `knowledge` 数组；列表接口只返回 120 字预览，不下发全文
 - 检索：`server/kb.js` 的 `buildContext` 按「主题 + 关键词 + 补充要求」与素材做中文二元组 / 英文单词匹配打分，取最相关的至多 3 篇（无命中时退化用最近导入的 1 篇），拼接上下文上限 6000 字符
 - AI 生成弹窗有「使用知识库素材」勾选项（默认勾选）；生成结果 toast 会显示实际引用的素材文件名（接口返回 `usedKb`）
-- 不支持 PDF / Excel（需要额外依赖），导入时会给出明确报错不落库
+- 不支持 PDF / Excel / 旧版 .ppt（需要额外依赖或二进制解析），导入时会给出明确报错不落库
 
 ## 8. 文章库
 

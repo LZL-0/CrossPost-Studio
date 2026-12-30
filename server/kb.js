@@ -8,7 +8,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const MAX_TEXT_CHARS = 20000; // 单篇入库最大字符数
-const SUPPORTED = ['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'html', 'htm', 'docx'];
+const SUPPORTED = ['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'html', 'htm', 'docx', 'pptx'];
 
 function decodeEntities(s) {
   return String(s || '')
@@ -45,8 +45,8 @@ function normalizeText(text) {
     .trim();
 }
 
-/* ------------------------------- ZIP / DOCX ------------------------------- */
-function readZipEntry(buf, wantedName) {
+/* ------------------------------- ZIP / DOCX / PPTX ------------------------------- */
+function listZipEntries(buf) {
   // 从末尾找 End of Central Directory (0x06054b50)
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) {
@@ -55,9 +55,10 @@ function readZipEntry(buf, wantedName) {
       break;
     }
   }
-  if (eocd < 0) throw new Error('不是合法的 zip/docx 文件');
+  if (eocd < 0) throw new Error('不是合法的 zip 文件（docx/pptx 本质是 zip 压缩包）');
   const count = buf.readUInt16LE(eocd + 10);
   let off = buf.readUInt32LE(eocd + 16);
+  const entries = [];
   for (let n = 0; n < count; n++) {
     if (buf.readUInt32LE(off) !== 0x02014b50) break;
     const method = buf.readUInt16LE(off + 10);
@@ -67,22 +68,35 @@ function readZipEntry(buf, wantedName) {
     const commentLen = buf.readUInt16LE(off + 32);
     const localOff = buf.readUInt32LE(off + 42);
     const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
-    if (name === wantedName) {
-      const lnameLen = buf.readUInt16LE(localOff + 26);
-      const lextraLen = buf.readUInt16LE(localOff + 28);
-      const start = localOff + 30 + lnameLen + lextraLen;
-      const data = buf.subarray(start, start + compSize);
-      if (method === 0) return data;
-      if (method === 8) return zlib.inflateRawSync(data);
-      throw new Error('docx 使用了不支持的压缩方式: ' + method);
-    }
+    entries.push({ name, method, compSize, localOff });
     off += 46 + nameLen + extraLen + commentLen;
   }
-  throw new Error('docx 中找不到正文（word/document.xml）');
+  return entries;
+}
+
+function readZipEntryData(buf, entry) {
+  const lnameLen = buf.readUInt16LE(entry.localOff + 26);
+  const lextraLen = buf.readUInt16LE(entry.localOff + 28);
+  const start = entry.localOff + 30 + lnameLen + lextraLen;
+  const data = buf.subarray(start, start + entry.compSize);
+  if (entry.method === 0) return data;
+  if (entry.method === 8) return zlib.inflateRawSync(data);
+  throw new Error('使用了不支持的压缩方式: ' + entry.method);
+}
+
+function readZipEntry(buf, wantedName) {
+  const entry = listZipEntries(buf).find((e) => e.name === wantedName);
+  if (!entry) throw new Error('压缩包中找不到 ' + wantedName);
+  return readZipEntryData(buf, entry);
 }
 
 function docxToText(buf) {
-  const xml = readZipEntry(buf, 'word/document.xml').toString('utf8');
+  let xml;
+  try {
+    xml = readZipEntry(buf, 'word/document.xml').toString('utf8');
+  } catch (e) {
+    throw new Error('找不到正文（word/document.xml）：' + e.message);
+  }
   return normalizeText(
     decodeEntities(
       xml
@@ -94,9 +108,89 @@ function docxToText(buf) {
   );
 }
 
+// 从 PowerPoint 的 DrawingML 片段里提取可见文字：
+// 只取 <a:t> 文本节点（忽略 tableStyleId 等非文本节点）；普通段落一行，表格行用 " | " 连接单元格
+function drawmlToLines(xml) {
+  const lines = [];
+  let cur = '';
+  let cell = null;
+  let row = null;
+  const pushLine = (s) => {
+    const t = String(s || '').replace(/\s+/g, ' ').trim();
+    if (t) lines.push(t);
+  };
+  const re = /<a:tc\b[^>]*>|<a:tr\b[^>]*>|<\/a:tc>|<\/a:tr>|<a:t\b[^>]*>([\s\S]*?)<\/a:t>|<a:br\b[^>]*\/>|<\/a:p>/g;
+  let m;
+  while ((m = re.exec(xml))) {
+    const tok = m[0];
+    if (tok.startsWith('<a:tc')) {
+      cell = [];
+    } else if (tok.startsWith('<a:tr')) {
+      row = [];
+    } else if (tok.startsWith('</a:tc')) {
+      if (row) row.push((cell || []).join(' ').trim());
+      cell = null;
+    } else if (tok.startsWith('</a:tr')) {
+      if (row) {
+        const cells = row.map((c) => c.replace(/\s+/g, ' ').trim());
+        if (cells.some(Boolean)) lines.push(cells.join(' | '));
+      }
+      row = null;
+    } else if (tok.startsWith('<a:t')) {
+      const txt = decodeEntities(m[1] || '');
+      if (cell) cell.push(txt);
+      else cur += txt;
+    } else if (tok.startsWith('<a:br')) {
+      pushLine(cur);
+      cur = '';
+    } else if (tok === '</a:p>') {
+      if (!cell) {
+        pushLine(cur);
+        cur = '';
+      }
+    }
+  }
+  pushLine(cur);
+  return lines;
+}
+
+function slideNo(name) {
+  const m = /(\d+)\.xml$/i.exec(name);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+function pptxToText(buf) {
+  const entries = listZipEntries(buf);
+  const slides = entries
+    .filter((e) => /^ppt\/slides\/slide\d+\.xml$/i.test(e.name))
+    .sort((a, b) => slideNo(a.name) - slideNo(b.name));
+  if (!slides.length) throw new Error('找不到幻灯片（ppt/slides/slide*.xml）');
+  const notes = entries.filter((e) => /^ppt\/notesSlides\/notesSlide\d+\.xml$/i.test(e.name));
+  const notesByNo = new Map(notes.map((e) => [slideNo(e.name), e]));
+  const parts = [];
+  for (const s of slides) {
+    const no = slideNo(s.name);
+    const lines = drawmlToLines(readZipEntryData(buf, s).toString('utf8'));
+    let block = `【第 ${no} 页】\n${lines.join('\n')}`;
+    const n = notesByNo.get(no);
+    if (n) {
+      let nlines = [];
+      try {
+        nlines = drawmlToLines(readZipEntryData(buf, n).toString('utf8')).filter((l) => l !== String(no) && !/^\d+$/.test(l));
+      } catch {}
+      if (nlines.length) block += `\n（备注：${nlines.join(' ')}）`;
+    }
+    parts.push(block);
+  }
+  return normalizeText(parts.join('\n\n'));
+}
+
 /* -------------------------------- extract -------------------------------- */
 function extractFile(filename, buf) {
   const ext = path.extname(String(filename || '')).slice(1).toLowerCase();
+  if (ext === 'ppt') {
+    throw Object.assign(new Error('不支持旧版 .ppt 二进制格式，请在 PowerPoint / WPS 中另存为 .pptx 后再导入'), { status: 400 });
+  }
   if (!SUPPORTED.includes(ext)) {
     throw Object.assign(new Error(`不支持的文件类型 .${ext || '(无扩展名)'}，支持：${SUPPORTED.join(' / ')}`), { status: 400 });
   }
@@ -106,6 +200,12 @@ function extractFile(filename, buf) {
       text = docxToText(buf);
     } catch (e) {
       throw Object.assign(new Error('docx 解析失败：' + e.message), { status: 400 });
+    }
+  } else if (ext === 'pptx') {
+    try {
+      text = pptxToText(buf);
+    } catch (e) {
+      throw Object.assign(new Error('pptx 解析失败：' + e.message), { status: 400 });
     }
   } else {
     const raw = buf.toString('utf8');
