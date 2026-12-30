@@ -743,7 +743,7 @@ function aiModal() {
           <div class="row" style="gap:14px;align-items:flex-start">
             <label class="f" style="flex:1"><span>${esc(t('ai.tone'))}</span><select name="tone">${['professional', 'casual', 'marketing', 'educational', 'story'].map((k) => `<option value="${k}" ${tone === k ? 'selected' : ''}>${esc(t('ai.tone.' + k))}</option>`).join('')}</select></label>
             <label class="f" style="width:130px"><span>${esc(t('ai.length'))}</span><select name="length">${['400', '800', '1200', '2000'].map((k) => `<option value="${k}" ${length === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-            <label class="f" style="width:120px"><span>${esc(t('ai.count'))}</span><select name="count">${['1', '2', '3', '5', '10'].map((k) => `<option value="${k}" ${count === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+            <label class="f" style="width:120px"><span>${esc(t('ai.count'))}</span><input type="number" name="count" min="1" max="50" step="1" value="${esc(count)}" required></label>
             <label class="f" style="width:120px"><span>${esc(t('ai.lang'))}</span><select name="language"><option value="zh" ${lang === 'zh' ? 'selected' : ''}>${esc(t('ai.langZh'))}</option><option value="en" ${lang === 'en' ? 'selected' : ''}>${esc(t('ai.langEn'))}</option></select></label>
           </div>
           <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" value="${esc(last.keywords || '')}" placeholder="SEO, Shopify, 跨境电商"></label>
@@ -1087,7 +1087,7 @@ document.addEventListener('submit', async (e) => {
     } else if (act === 'ai-form') {
       const fd = new FormData(form);
       syncComposerFromDom();
-      const count = Math.max(1, Math.min(10, parseInt(fd.get('count'), 10) || 1));
+      const count = Math.max(1, Math.min(50, parseInt(fd.get('count'), 10) || 1));
       if ((S.composer.title || S.composer.body) && !confirm(t('ai.overwrite'))) return;
       const base = {
         topic: fd.get('topic'),
