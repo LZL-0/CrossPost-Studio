@@ -187,6 +187,54 @@ function clearJobs() {
   return before - d.jobs.length;
 }
 
+function kbDocs() {
+  const d = read();
+  if (!Array.isArray(d.knowledge)) d.knowledge = [];
+  return d.knowledge;
+}
+/** 列表（不含全文，只带 120 字预览） */
+function listKnowledge() {
+  return kbDocs().map((k) => ({
+    id: k.id,
+    name: k.name,
+    ext: k.ext,
+    size: k.size,
+    chars: k.chars,
+    truncated: !!k.truncated,
+    preview: String(k.text || '').slice(0, 120),
+    createdAt: k.createdAt,
+  }));
+}
+function getKnowledge(id) {
+  return kbDocs().find((k) => k.id === id) || null;
+}
+function listKnowledgeFull() {
+  return kbDocs().map((k) => ({ id: k.id, name: k.name, text: k.text }));
+}
+function addKnowledge({ name, ext, size, text, truncated }) {
+  const d = read();
+  const item = {
+    id: uid('kb'),
+    name: String(name || 'untitled').slice(0, 200),
+    ext: ext || '',
+    size: Number(size) || 0,
+    chars: String(text || '').length,
+    truncated: !!truncated,
+    text: String(text || ''),
+    createdAt: new Date().toISOString(),
+  };
+  kbDocs().unshift(item);
+  flush();
+  return item;
+}
+function deleteKnowledge(id) {
+  const d = read();
+  const before = kbDocs().length;
+  d.knowledge = kbDocs().filter((k) => k.id !== id);
+  flush();
+  return d.knowledge.length !== before;
+}
+
 function settings() {
   const s = read().settings || {};
   const { ai, ...rest } = s;
@@ -239,6 +287,11 @@ module.exports = {
   getJob,
   deleteJob,
   clearJobs,
+  listKnowledge,
+  getKnowledge,
+  listKnowledgeFull,
+  addKnowledge,
+  deleteKnowledge,
   settings,
   saveSettings,
   getAiConfig,

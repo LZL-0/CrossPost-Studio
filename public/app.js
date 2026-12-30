@@ -7,6 +7,7 @@ const I18N = {
     'nav.dash': '仪表盘',
     'nav.accounts': '账号授权',
     'nav.composer': '内容创作',
+    'nav.kb': '知识库',
     'nav.jobs': '发布任务',
     'nav.settings': '设置',
     'dash.title': '仪表盘',
@@ -94,6 +95,29 @@ const I18N = {
     'ai.overwrite': '生成结果将覆盖当前标题和正文，继续？',
     'ai.notConfigured': '还没有配置 AI 接口，请先到「设置」填写 Base URL、模型和 API Key。',
     'ai.goSettings': '去设置',
+    'ai.useKb': '使用知识库素材',
+    'ai.kbCount': '共 {n} 篇，生成时按主题自动挑选最相关的',
+    'ai.kbEmpty': '知识库为空（可在「知识库」页导入素材）',
+    'ai.kbUsed': '已引用素材：{names}',
+    'kb.title': '知识库',
+    'kb.sub': '导入产品资料、过往文章、FAQ 等文件，AI 写作时会自动挑选相关素材引用。',
+    'kb.import': '＋ 导入文件',
+    'kb.importing': '正在解析导入…',
+    'kb.drop': '支持 .txt / .md / .csv / .json / .html / .docx；单个文件 ≤ 3MB，单篇最多保留 2 万字；可一次选择多个文件。',
+    'kb.empty': '知识库还是空的，点击「导入文件」添加素材。',
+    'kb.col.name': '文件',
+    'kb.col.type': '类型',
+    'kb.col.size': '大小',
+    'kb.col.chars': '字数',
+    'kb.col.time': '导入时间',
+    'kb.col.ops': '操作',
+    'kb.del': '删除',
+    'kb.delConfirm': '删除这条知识库素材？',
+    'kb.deleted': '已删除',
+    'kb.imported': '已导入 {n} 个文件',
+    'kb.importFail': '导入失败：{m}',
+    'kb.truncated': '超长已截断',
+    'kb.preview': '内容预览',
     'jobs.title': '发布任务',
     'jobs.sub': '串行执行，失败自动重试一次；点击行查看日志。',
     'jobs.empty': '暂无任务。',
@@ -143,6 +167,7 @@ const I18N = {
     'nav.dash': 'Dashboard',
     'nav.accounts': 'Accounts',
     'nav.composer': 'Composer',
+    'nav.kb': 'Knowledge',
     'nav.jobs': 'Jobs',
     'nav.settings': 'Settings',
     'dash.title': 'Dashboard',
@@ -230,6 +255,29 @@ const I18N = {
     'ai.overwrite': 'This will overwrite the current title and body. Continue?',
     'ai.notConfigured': 'AI API not configured yet. Set Base URL, model and API key in Settings first.',
     'ai.goSettings': 'Open settings',
+    'ai.useKb': 'Use knowledge base',
+    'ai.kbCount': '{n} doc(s), most relevant picked automatically',
+    'ai.kbEmpty': 'Knowledge base is empty (import material in the Knowledge page)',
+    'ai.kbUsed': 'Used material: {names}',
+    'kb.title': 'Knowledge base',
+    'kb.sub': 'Import product docs, past articles, FAQs. AI automatically picks relevant material when writing.',
+    'kb.import': '+ Import files',
+    'kb.importing': 'Parsing...',
+    'kb.drop': 'Supports .txt / .md / .csv / .json / .html / .docx; max 3MB per file, up to 20k chars kept each; multi-select allowed.',
+    'kb.empty': 'Knowledge base is empty. Click "Import files" to add material.',
+    'kb.col.name': 'File',
+    'kb.col.type': 'Type',
+    'kb.col.size': 'Size',
+    'kb.col.chars': 'Chars',
+    'kb.col.time': 'Imported',
+    'kb.col.ops': 'Actions',
+    'kb.del': 'Delete',
+    'kb.delConfirm': 'Delete this knowledge item?',
+    'kb.deleted': 'Deleted',
+    'kb.imported': 'Imported {n} file(s)',
+    'kb.importFail': 'Import failed: {m}',
+    'kb.truncated': 'truncated',
+    'kb.preview': 'Preview',
     'jobs.title': 'Jobs',
     'jobs.sub': 'Sequential execution, one retry on failure. Click a row for logs.',
     'jobs.empty': 'No job yet.',
@@ -285,6 +333,8 @@ const S = {
   system: null,
   settings: { dryRun: false, ai: { configured: false, baseUrl: '', model: '' } },
   aiGen: { loading: false },
+  kb: [],
+  kbBusy: false,
   filter: 'all',
   targets: new Set(),
   composer: { id: null, title: '', body: '', format: 'markdown', tags: '', coverImage: '', canonicalUrl: '', draft: false },
@@ -332,25 +382,27 @@ function statusPill(status) {
 
 /* ------------------------------- data load ------------------------------- */
 async function boot() {
-  const [platforms, accounts, system, settings, jobs] = await Promise.all([
+  const [platforms, accounts, system, settings, jobs, kb] = await Promise.all([
     api('/api/platforms'),
     api('/api/accounts'),
     api('/api/system'),
     api('/api/settings'),
     api('/api/jobs'),
+    api('/api/kb'),
   ]);
   S.platforms = platforms;
   S.accounts = accounts;
   S.system = system;
   S.settings = settings || {};
   S.jobs = jobs;
+  S.kb = kb || [];
   S.lang = (settings && settings.lang) || 'zh';
   render();
   setInterval(pollJobs, 3000);
 }
 
 async function refresh() {
-  [S.accounts, S.jobs, S.settings] = await Promise.all([api('/api/accounts'), api('/api/jobs'), api('/api/settings')]);
+  [S.accounts, S.jobs, S.settings, S.kb] = await Promise.all([api('/api/accounts'), api('/api/jobs'), api('/api/settings'), api('/api/kb')]);
   render();
 }
 
@@ -370,6 +422,7 @@ function render() {
     ['dash', '◈', t('nav.dash')],
     ['accounts', '◉', t('nav.accounts')],
     ['composer', '✎', t('nav.composer')],
+    ['kb', '▤', t('nav.kb')],
     ['jobs', '⇅', t('nav.jobs')],
     ['settings', '⚙', t('nav.settings')],
   ];
@@ -395,6 +448,7 @@ function render() {
 function view() {
   if (S.view === 'accounts') return viewAccounts();
   if (S.view === 'composer') return viewComposer();
+  if (S.view === 'kb') return viewKb();
   if (S.view === 'jobs') return viewJobs();
   if (S.view === 'settings') return viewSettings();
   return viewDash();
@@ -524,6 +578,32 @@ function viewComposer() {
     </div>`;
 }
 
+const fmtSize = (n) => (n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B');
+
+function viewKb() {
+  return `
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1>${esc(t('kb.title'))}</h1><p class="sub">${esc(t('kb.sub'))}</p></div>
+      <div class="row">
+        <input id="kb-file" type="file" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.docx" style="display:none" data-act="kb-file">
+        <button class="btn primary" data-act="kb-import" ${S.kbBusy ? 'disabled' : ''}>${esc(S.kbBusy ? t('kb.importing') : t('kb.import'))}</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="mono" style="margin:0 0 12px">${esc(t('kb.drop'))}</p>
+      ${S.kb.length ? `<table>
+        <thead><tr><th>${esc(t('kb.col.name'))}</th><th>${esc(t('kb.col.type'))}</th><th>${esc(t('kb.col.size'))}</th><th>${esc(t('kb.col.chars'))}</th><th>${esc(t('kb.col.time'))}</th><th></th></tr></thead>
+        <tbody>${S.kb.map((k) => `<tr>
+          <td><b>${esc(k.name)}</b><div class="mono" style="opacity:.6">${esc(k.preview || '')}${(k.preview || '').length >= 120 ? '…' : ''}</div></td>
+          <td class="mono">${esc(k.ext)}</td>
+          <td class="mono">${esc(fmtSize(k.size))}</td>
+          <td class="mono">${esc(k.chars)}${k.truncated ? ` <span class="pill q">${esc(t('kb.truncated'))}</span>` : ''}</td>
+          <td class="mono">${esc((k.createdAt || '').replace('T', ' ').slice(0, 16))}</td>
+          <td><button class="btn sm ghost" data-act="kb-del" data-id="${esc(k.id)}">${esc(t('kb.del'))}</button></td>
+        </tr>`).join('')}</tbody></table>` : `<div class="empty">${esc(t('kb.empty'))}</div>`}
+    </div>`;
+}
+
 function viewJobs() {
   const finished = S.jobs.filter((j) => j.status !== 'queued' && j.status !== 'running').length;
   return `
@@ -594,6 +674,9 @@ function aiModal() {
           </div>
           <label class="f"><span>${esc(t('ai.keywords'))}</span><input type="text" name="keywords" placeholder="SEO, Shopify, 跨境电商"></label>
           <label class="f"><span>${esc(t('ai.extra'))}</span><input type="text" name="extra" placeholder="${esc(t('ai.extraPh'))}"></label>
+          ${S.kb.length
+            ? `<label class="chk" style="margin-bottom:12px"><input type="checkbox" name="useKb" checked> ${esc(t('ai.useKb'))} <span class="mono" style="opacity:.65">· ${esc(t('ai.kbCount').replace('{n}', S.kb.length))}</span></label>`
+            : `<p class="mono" style="opacity:.6;margin:0 0 12px">${esc(t('ai.kbEmpty'))}</p>`}
           <div class="row"><button type="button" class="btn ghost" data-act="close-modal">${esc(t('ai.cancel'))}</button><div class="spacer"></div><button class="btn primary" type="submit">${esc(t('ai.submit'))}</button></div>
         </form>`}
   </div></div>`;
@@ -796,6 +879,14 @@ document.addEventListener('click', async (e) => {
       });
       render();
       toast(t('set.aiSaved'));
+    } else if (act === 'kb-import') {
+      const inp = $('#kb-file');
+      if (inp) inp.click();
+    } else if (act === 'kb-del') {
+      if (!confirm(t('kb.delConfirm'))) return;
+      await api('/api/kb/' + el.dataset.id, { method: 'DELETE' });
+      await refresh();
+      toast(t('kb.deleted'));
     } else if (act === 'job-toggle') {
       const id = el.dataset.id;
       if (S.expanded.has(id)) S.expanded.delete(id);
@@ -840,6 +931,33 @@ document.addEventListener('change', async (e) => {
     S.settings.dryRun = el.checked;
     await api('/api/settings', { method: 'POST', body: JSON.stringify({ dryRun: el.checked }) }).catch(() => {});
   }
+  if (el.dataset.act === 'kb-file') {
+    const files = [...(el.files || [])];
+    el.value = '';
+    if (!files.length) return;
+    S.kbBusy = true;
+    render();
+    let ok = 0;
+    const errs = [];
+    for (const f of files) {
+      try {
+        const dataUrl = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = () => rej(new Error('读取文件失败'));
+          r.readAsDataURL(f);
+        });
+        await api('/api/kb/import', { method: 'POST', body: JSON.stringify({ filename: f.name, base64: dataUrl }) });
+        ok++;
+      } catch (err) {
+        errs.push(f.name + ': ' + err.message);
+      }
+    }
+    S.kbBusy = false;
+    await refresh();
+    if (ok) toast(t('kb.imported').replace('{n}', ok));
+    if (errs.length) toast(t('kb.importFail').replace('{m}', errs.join('；')), true);
+  }
 });
 
 document.addEventListener('submit', async (e) => {
@@ -882,6 +1000,7 @@ document.addEventListener('submit', async (e) => {
         language: fd.get('language'),
         keywords: fd.get('keywords'),
         extra: fd.get('extra'),
+        useKb: fd.get('useKb') !== null,
       };
       S.aiGen = { loading: true };
       render();
@@ -895,7 +1014,8 @@ document.addEventListener('submit', async (e) => {
         S.modal = null;
         S.view = 'composer';
         render();
-        toast(t('ai.done'));
+        const used = out.usedKb && out.usedKb.length ? ' · ' + t('ai.kbUsed').replace('{names}', out.usedKb.map((x) => x.name).join('、')) : '';
+        toast(t('ai.done') + used);
       } catch (err) {
         S.aiGen = { loading: false };
         render();

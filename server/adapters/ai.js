@@ -13,7 +13,7 @@ const TONES = {
   story: '有画面感、用故事和细节带入',
 };
 
-function buildMessages({ topic, tone, keywords, language, length, extra }) {
+function buildMessages({ topic, tone, keywords, language, length, extra, materials }) {
   const lang = language === 'en' ? 'English' : '简体中文';
   const toneDesc = TONES[tone] || TONES.professional;
   const len = Math.max(100, Math.min(5000, parseInt(length, 10) || 800));
@@ -23,6 +23,11 @@ function buildMessages({ topic, tone, keywords, language, length, extra }) {
     `请使用${lang}写作，语气风格：${toneDesc}。`,
     `正文长度约 ${len} 字符（可按内容自然浮动 ±20%），使用 Markdown 格式（小标题、列表、必要时加粗），不要输出 HTML。`,
     '开头要有一个抓人的钩子，结尾给出总结或行动建议。',
+    ...(materials
+      ? [
+          '用户提供了「知识库素材」，请优先依据素材中的事实、数据与观点写作，并自然融入；不要编造素材里没有的数据或来源。若素材与主题无关可以忽略。',
+        ]
+      : []),
     '只输出一个 JSON 对象，不要输出任何解释或 Markdown 代码块标记，格式为：',
     '{"title":"文章标题","body":"Markdown 正文","tags":["标签1","标签2","标签3"]}',
     '其中 body 必须是合法的 JSON 字符串（换行用 \\n 转义），tags 为 3-6 个短标签（不带 # 号）。',
@@ -30,6 +35,7 @@ function buildMessages({ topic, tone, keywords, language, length, extra }) {
   const userLines = [`主题：${topic || ''}`];
   if (kw.length) userLines.push(`必须自然融入的关键词：${kw.join('、')}`);
   if (extra) userLines.push(`补充要求：${extra}`);
+  if (materials) userLines.push(`\n知识库素材如下（可能多篇）：\n${materials}`);
   return [
     { role: 'system', content: sys },
     { role: 'user', content: userLines.join('\n') },
@@ -53,7 +59,7 @@ function extractJson(text) {
   return null;
 }
 
-async function generate(config, params) {
+async function generate(config, params, materials) {
   const { baseUrl, model, apiKey } = config || {};
   if (!baseUrl || !model || !apiKey) {
     throw Object.assign(new Error('请先在「设置」中配置 AI 接口（Base URL / 模型 / API Key）'), { status: 400, code: 'NO_AI_CONFIG' });
@@ -72,7 +78,7 @@ async function generate(config, params) {
       body: JSON.stringify({
         model,
         temperature: 0.8,
-        messages: buildMessages({ ...params, topic }),
+        messages: buildMessages({ ...params, topic, materials: materials || '' }),
       }),
       signal: controller.signal,
     });

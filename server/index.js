@@ -12,6 +12,7 @@ const platforms = require('./platforms');
 const queue = require('./queue');
 const browserAdapter = require('./adapters/browser');
 const aiAdapter = require('./adapters/ai');
+const kb = require('./kb');
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -258,10 +259,42 @@ route('POST', /^\/api\/settings\/ai$/, async (req) => {
   const body = await readBody(req);
   return store.saveAiConfig({ baseUrl: body.baseUrl, model: body.model, apiKey: body.apiKey });
 });
-// 根据主题生成文章（标题 + Markdown 正文 + 标签）
+// 根据主题生成文章（标题 + Markdown 正文 + 标签）；默认自动从知识库检索相关素材
 route('POST', /^\/api\/ai\/generate$/, async (req) => {
-  const body = await readBody(req);
-  return aiAdapter.generate(store.getAiConfig(), body || {});
+  const body = (await readBody(req)) || {};
+  let materials = '';
+  let usedKb = [];
+  if (body.useKb !== false) {
+    const docs = store.listKnowledgeFull();
+    if (docs.length) {
+      const ctx = kb.buildContext(docs, [body.topic, body.keywords, body.extra].filter(Boolean).join(' '));
+      materials = ctx.text;
+      usedKb = ctx.used;
+    }
+  }
+  const out = await aiAdapter.generate(store.getAiConfig(), body, materials);
+  return Object.assign({}, out, { usedKb });
+});
+
+/* ------------------------------ knowledge base ------------------------------ */
+route('GET', /^\/api\/kb$/, () => store.listKnowledge());
+route('POST', /^\/api\/kb\/import$/, async (req) => {
+  const body = (await readBody(req)) || {};
+  const filename = String(body.filename || '').trim();
+  if (!filename) throw Object.assign(new Error('缺少文件名'), { status: 400 });
+  const b64 = String(body.base64 || '').replace(/^data:[^,]*,/, '');
+  if (!b64) throw Object.assign(new Error('缺少文件内容'), { status: 400 });
+  const buf = Buffer.from(b64, 'base64');
+  if (!buf.length) throw Object.assign(new Error('文件为空'), { status: 400 });
+  if (buf.length > 3 * 1024 * 1024) throw Object.assign(new Error('文件超过 3MB 限制'), { status: 413 });
+  const out = kb.extractFile(filename, buf);
+  const item = store.addKnowledge({ name: filename, ext: out.ext, size: buf.length, text: out.text, truncated: out.truncated });
+  return { ok: true, item: { id: item.id, name: item.name, ext: item.ext, size: item.size, chars: item.chars, truncated: item.truncated, createdAt: item.createdAt } };
+});
+route('DELETE', /^\/api\/kb\/([\w-]+)$/, (req, m) => {
+  if (!store.getKnowledge(m[1])) throw Object.assign(new Error('not found'), { status: 404 });
+  store.deleteKnowledge(m[1]);
+  return { ok: true };
 });
 
 /* --------------------------------- static --------------------------------- */

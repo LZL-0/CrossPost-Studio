@@ -87,6 +87,7 @@ crosspost-studio/
 │  ├─ store.js            # JSON 存储 + AES-256-GCM 加密（密钥在 data/.secret）
 │  ├─ platforms.js        # 平台注册表：授权方式 / 登录检测 / 选择器 / 长度限制
 │  ├─ queue.js            # 串行任务队列、失败重试、日志、账号状态回写
+│  ├─ kb.js               # 知识库：文件文本提取与素材相关度检索
 │  └─ adapters/
 │     ├─ api.js           # 各平台官方 API 发布实现（含 Markdown→HTML）
 │     ├─ browser.js       # Playwright：抓 Cookie / 驱动网页编辑器发布
@@ -126,7 +127,18 @@ crosspost-studio/
 - 未配置时会跳转设置页并提示；上游报错或超时（120 秒）以 toast 显示状态码与信息
 - 若使用 OpenAI 等海外接口，Node 进程需能直连或走代理（可开 Clash TUN 模式，或在 Base URL 填可直连的中转地址；DeepSeek 国内可直连）
 
-## 7. 各平台凭据获取速查
+## 7. 知识库（AI 写作素材）
+
+「知识库」页可批量导入素材文件，生成文章时自动检索相关片段交给 AI 引用。
+
+- 支持格式：`.txt / .md / .markdown / .csv / .tsv / .json / .html / .htm / .docx`（docx 用内置 zlib 解析 ZIP，无需第三方库）；单个文件 ≤ 3MB，单篇最多保留 2 万字（超出截断并标记）
+- 接口：`GET /api/kb`、`POST /api/kb/import`（`{ filename, base64 }`）、`DELETE /api/kb/:id`
+- 存储：提取后的纯文本存于 `db.json` 的 `knowledge` 数组；列表接口只返回 120 字预览，不下发全文
+- 检索：`server/kb.js` 的 `buildContext` 按「主题 + 关键词 + 补充要求」与素材做中文二元组 / 英文单词匹配打分，取最相关的至多 3 篇（无命中时退化用最近导入的 1 篇），拼接上下文上限 6000 字符
+- AI 生成弹窗有「使用知识库素材」勾选项（默认勾选）；生成结果 toast 会显示实际引用的素材文件名（接口返回 `usedKb`）
+- 不支持 PDF / Excel（需要额外依赖），导入时会给出明确报错不落库
+
+## 8. 各平台凭据获取速查
 
 | 平台 | 位置 |
 | --- | --- |
@@ -142,7 +154,7 @@ crosspost-studio/
 | Blogger | Google OAuth token（1 小时过期）+ Blog ID |
 | X / Medium / Substack / Tumblr / IG / TikTok / YouTube | 无需凭据，用登录态授权 |
 
-## 8. 扩展一个新平台
+## 9. 扩展一个新平台
 
 1. `server/platforms.js` 里加一个对象：
    - 有官方 API：`authType:'token'` + `fields` + `publish:{mode:'api'}`
@@ -150,7 +162,7 @@ crosspost-studio/
 2. 若走 API：在 `server/adapters/api.js` 加同名函数 `async ({secret, post, log}) => ({id, url})`。
 3. 重启服务即可，前端自动出现新平台卡片。
 
-## 9. 常见问题（FAQ）
+## 10. 常见问题（FAQ）
 
 | 现象 | 原因 / 解决 |
 | --- | --- |
@@ -162,6 +174,6 @@ crosspost-studio/
 | 命令行启动报 `EADDRINUSE 127.0.0.1:8787` | 桌面版已在运行占用了端口。直接使用已开的窗口，或先关掉再跑 `node server/index.js`，也可换端口 `$env:PORT=8790; node server/index.js` |
 | Google / YouTube 在内嵌窗登录被拒（"浏览器不安全"） | Google 限制内嵌 WebView 登录。这类平台改用「粘贴 Cookie」或网页模式的 Playwright 抓取 |
 
-## 10. 合规提醒
+## 11. 合规提醒
 
 优先用官方 API；Cookie 自动化请遵守各平台服务条款、控制频率、只发布自己有权发布的内容。原版的「AI 模型授权（抓国内大模型 cookie 免费用）」这类能力**没有**移植 —— 那属于绕过付费/授权体系，不在这个工具范围内。
